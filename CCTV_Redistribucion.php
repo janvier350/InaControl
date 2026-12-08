@@ -33,6 +33,26 @@ while ($c = mysqli_fetch_assoc($qc)) {
     if (!in_array($zona, $zonas, true)) { $zonas[] = $zona; }
 }
 sort($zonas);
+
+$propuestas = [];
+$errorPropuestas = null;
+try {
+    $qp = $conexion->query("SELECT ID_PROPUESTA, NOMBRE, FECHA_REGISTRO FROM CCTV_DISTRIBUCION_PROPUESTA ORDER BY FECHA_REGISTRO DESC");
+    while ($p = mysqli_fetch_assoc($qp)) {
+        $detalle = [];
+        $stmtD = mysqli_prepare($conexion, "SELECT ID_CAMARA, ID_DVR FROM CCTV_DISTRIBUCION_DETALLE WHERE ID_PROPUESTA = ?");
+        mysqli_stmt_bind_param($stmtD, "i", $p['ID_PROPUESTA']);
+        mysqli_stmt_execute($stmtD);
+        $resD = mysqli_stmt_get_result($stmtD);
+        while ($det = mysqli_fetch_assoc($resD)) {
+            $detalle[] = ['idCamara' => (string)$det['ID_CAMARA'], 'idDvr' => $det['ID_DVR'] !== null ? (string)$det['ID_DVR'] : ''];
+        }
+        $p['DETALLE'] = $detalle;
+        $propuestas[] = $p;
+    }
+} catch (\mysqli_sql_exception $e) {
+    $errorPropuestas = "No se pudieron cargar las propuestas guardadas. Verifique que se ejecutó sql/CCTV_DISTRIBUCION_PROPUESTAS.sql.";
+}
 ?>
 <head>
     <meta charset="utf-8">
@@ -92,15 +112,27 @@ sort($zonas);
                             <div class="page-title-subheading text-black">Redistribución de Cámaras</div>
                             <p class="text-dark">Simula cómo quedarían las cámaras repartidas entre los DVR/NVR antes de aplicar el cambio real.</p>
                         </div>
-                        <div class="ms-auto d-flex gap-2 align-items-center">
+                        <div class="ms-auto d-flex gap-2 align-items-center flex-wrap">
                             <select class="form-select form-select-sm" id="filtroZona" onchange="filtrarZona()">
                                 <option value="">Todas las zonas</option>
                                 <?php foreach ($zonas as $z): ?>
                                     <option value="<?php echo htmlspecialchars($z); ?>"><?php echo htmlspecialchars($z); ?></option>
                                 <?php endforeach; ?>
                             </select>
+                            <select class="form-select form-select-sm" id="selectorPropuesta" onchange="cargarPropuestaSeleccionada()" style="max-width:220px;">
+                                <option value="">-- Cargar propuesta guardada --</option>
+                                <?php foreach ($propuestas as $p): ?>
+                                    <option value="<?php echo $p['ID_PROPUESTA']; ?>"><?php echo htmlspecialchars($p['NOMBRE']); ?> (<?php echo date('d/m/Y', strtotime($p['FECHA_REGISTRO'])); ?>)</option>
+                                <?php endforeach; ?>
+                            </select>
+                            <button type="button" class="btn btn-outline-danger btn-sm" id="btnEliminarPropuesta" style="display:none;" onclick="eliminarPropuestaSeleccionada()" title="Eliminar propuesta cargada">
+                                <i class="bi bi-trash"></i>
+                            </button>
+                            <button type="button" class="btn btn-outline-primary" onclick="guardarComoPropuesta()">
+                                <i class="bi bi-save"></i> Guardar como Propuesta
+                            </button>
                             <button type="button" class="btn btn-success" onclick="guardarDistribucion()">
-                                <i class="bi bi-check2-circle"></i> Guardar Distribución
+                                <i class="bi bi-check2-circle"></i> Aplicar al Sistema Real
                             </button>
                         </div>
                     </div>
@@ -114,7 +146,10 @@ sort($zonas);
                     <div class="alert alert-danger alert-dismissible fade show">Error: <?php echo htmlspecialchars($_GET['error']); ?>
                         <button type="button" class="btn-close" data-bs-dismiss="alert"></button></div>
                 <?php endif; ?>
-                <p class="text-muted small"><i class="bi bi-info-circle"></i> Arrastra las cámaras entre columnas para simular. Nada se guarda en el sistema hasta que presiones "Guardar Distribución".</p>
+                <?php if ($errorPropuestas): ?>
+                    <div class="alert alert-warning"><?php echo htmlspecialchars($errorPropuestas); ?></div>
+                <?php endif; ?>
+                <p class="text-muted small"><i class="bi bi-info-circle"></i> Arrastra las cámaras entre columnas para simular. "Guardar como Propuesta" la deja guardada para revisarla o presentarla después, sin tocar el sistema real. "Aplicar al Sistema Real" sí actualiza el DVR/NVR de cada cámara de verdad.</p>
 
                 <div class="d-flex gap-3 align-items-start" style="overflow-x:auto; padding-bottom: 10px;">
                     <?php foreach ($dvrs as $d):
@@ -175,6 +210,8 @@ function renderCamCard($cam) {
 ?>
 
 <script>
+var propuestasData = <?php echo json_encode(array_map(fn($p) => ['id' => $p['ID_PROPUESTA'], 'detalle' => $p['DETALLE']], $propuestas), JSON_HEX_APOS | JSON_HEX_QUOT); ?>;
+
 function onDragStart(e) {
     e.dataTransfer.setData('text/plain', e.target.closest('.cam-card').dataset.camId);
     e.target.closest('.cam-card').classList.add('dragging');
@@ -221,7 +258,7 @@ function filtrarZona() {
     });
 }
 
-function guardarDistribucion() {
+function recolectarAsignaciones() {
     var asignaciones = [];
     document.querySelectorAll('.dvr-drop').forEach(function(drop) {
         var dvrId = drop.dataset.dvrId;
@@ -229,19 +266,63 @@ function guardarDistribucion() {
             asignaciones.push({ idCamara: card.dataset.camId, idDvr: dvrId });
         });
     });
-    if (!confirm('¿Guardar esta distribución? Se actualizará el DVR/NVR asignado de ' + asignaciones.length + ' cámaras.')) {
-        return;
-    }
+    return asignaciones;
+}
+
+function enviarForm(action, campos) {
     var form = document.createElement('form');
     form.method = 'POST';
-    form.action = 'class/CCTV_Guardar_Redistribucion.php';
-    var input = document.createElement('input');
-    input.type = 'hidden';
-    input.name = 'asignaciones';
-    input.value = JSON.stringify(asignaciones);
-    form.appendChild(input);
+    form.action = action;
+    Object.keys(campos).forEach(function(nombre) {
+        var input = document.createElement('input');
+        input.type = 'hidden';
+        input.name = nombre;
+        input.value = campos[nombre];
+        form.appendChild(input);
+    });
     document.body.appendChild(form);
     form.submit();
+}
+
+function guardarDistribucion() {
+    var asignaciones = recolectarAsignaciones();
+    if (!confirm('¿Aplicar esta distribución al sistema real? Se actualizará el DVR/NVR asignado de verdad en ' + asignaciones.length + ' cámaras.')) {
+        return;
+    }
+    enviarForm('class/CCTV_Guardar_Redistribucion.php', { asignaciones: JSON.stringify(asignaciones) });
+}
+
+function guardarComoPropuesta() {
+    var nombre = prompt('Nombre para esta propuesta (ej. "Propuesta 2 - por zonas"):');
+    if (!nombre) return;
+    var asignaciones = recolectarAsignaciones();
+    enviarForm('class/CCTV_Guardar_Propuesta.php', { nombre: nombre, asignaciones: JSON.stringify(asignaciones) });
+}
+
+function cargarPropuestaSeleccionada() {
+    var select = document.getElementById('selectorPropuesta');
+    var id = select.value;
+    document.getElementById('btnEliminarPropuesta').style.display = id ? '' : 'none';
+    if (!id) return;
+    var propuesta = propuestasData.find(function(p) { return String(p.id) === id; });
+    if (!propuesta) return;
+
+    var contenedorIndependientes = document.querySelector('.dvr-drop[data-dvr-id=""]');
+    propuesta.detalle.forEach(function(item) {
+        var card = document.querySelector('.cam-card[data-cam-id="' + item.idCamara + '"]');
+        if (!card) return;
+        var destino = item.idDvr ? document.querySelector('.dvr-drop[data-dvr-id="' + item.idDvr + '"]') : contenedorIndependientes;
+        if (destino) { destino.appendChild(card); }
+    });
+    actualizarContadores();
+}
+
+function eliminarPropuestaSeleccionada() {
+    var select = document.getElementById('selectorPropuesta');
+    var id = select.value;
+    if (!id) return;
+    if (!confirm('¿Eliminar esta propuesta guardada? No afecta el sistema real.')) return;
+    enviarForm('class/CCTV_Eliminar_Propuesta.php', { idPropuesta: id });
 }
 
 actualizarContadores();
