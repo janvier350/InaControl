@@ -115,6 +115,12 @@
                     </a>
                 </li>
                 <li>
+                    <a href="CCTV_Redistribucion.php">
+                        <i class="metismenu-icon pe-7s-shuffle"></i>
+                        Redistribución de Cámaras
+                    </a>
+                </li>
+                <li>
                     <a href="CCTV_Incidencias.php">
                         <i class="metismenu-icon pe-7s-tools"></i>
                         Incidencias
