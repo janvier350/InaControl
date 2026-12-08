@@ -109,6 +109,12 @@
                     </a>
                 </li>
                 <li>
+                    <a href="PEND_Notas.php">
+                        <i class="metismenu-icon pe-7s-note"></i>
+                        Notas / Pendientes
+                    </a>
+                </li>
+                <li>
                     <a href="CCTV_Incidencias.php">
                         <i class="metismenu-icon pe-7s-tools"></i>
                         Incidencias
