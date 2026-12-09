@@ -260,3 +260,16 @@
         </div>
     </div>  
  
+<script>
+(function() {
+    var paginaActual = window.location.pathname.split('/').pop();
+    document.querySelectorAll('.vertical-nav-menu a[href]').forEach(function(a) {
+        var href = a.getAttribute('href').split('/').pop();
+        if (href === paginaActual) {
+            a.classList.add('mm-active');
+        } else {
+            a.classList.remove('mm-active');
+        }
+    });
+})();
+</script>
