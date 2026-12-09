@@ -128,8 +128,9 @@ try {
                             <button type="button" class="btn btn-outline-danger btn-sm" id="btnEliminarPropuesta" style="display:none;" onclick="eliminarPropuestaSeleccionada()" title="Eliminar propuesta cargada">
                                 <i class="bi bi-trash"></i>
                             </button>
+                            <input type="text" class="form-control form-control-sm" id="nombrePropuesta" placeholder="Nombre de la propuesta..." style="max-width:200px;">
                             <button type="button" class="btn btn-outline-primary" onclick="guardarComoPropuesta()">
-                                <i class="bi bi-save"></i> Guardar como Propuesta
+                                <i class="bi bi-save"></i> Guardar Propuesta
                             </button>
                             <button type="button" class="btn btn-success" onclick="guardarDistribucion()">
                                 <i class="bi bi-check2-circle"></i> Aplicar al Sistema Real
@@ -293,8 +294,12 @@ function guardarDistribucion() {
 }
 
 function guardarComoPropuesta() {
-    var nombre = prompt('Nombre para esta propuesta (ej. "Propuesta 2 - por zonas"):');
-    if (!nombre) return;
+    var nombre = document.getElementById('nombrePropuesta').value.trim();
+    if (!nombre) {
+        alert('Escribe un nombre para la propuesta antes de guardar.');
+        document.getElementById('nombrePropuesta').focus();
+        return;
+    }
     var asignaciones = recolectarAsignaciones();
     enviarForm('class/CCTV_Guardar_Propuesta.php', { nombre: nombre, asignaciones: JSON.stringify(asignaciones) });
 }
