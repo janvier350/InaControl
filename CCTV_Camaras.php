@@ -219,9 +219,9 @@ if ($qSub && $rowSub = $qSub->fetch_assoc()) {
                                         <select id="filtroDvrCam" class="form-select" onchange="filtrarCamaras()">
                                             <option value="">Todos los DVR/NVR</option>
                                             <?php
-                                            $qd2 = $conexion->query("SELECT ID_DVR, TIPO, MARCA, UBICACION FROM CCTV_DVR WHERE ESTADO = 'A' ORDER BY UBICACION");
+                                            $qd2 = $conexion->query("SELECT ID_DVR, TIPO, MARCA, MODELO, UBICACION FROM CCTV_DVR WHERE ESTADO = 'A' ORDER BY UBICACION");
                                             while ($dv2 = mysqli_fetch_assoc($qd2)) {
-                                                echo '<option value="'.$dv2['ID_DVR'].'">'.htmlspecialchars($dv2['TIPO'].' '.$dv2['MARCA'].' ('.$dv2['UBICACION'].')').'</option>';
+                                                echo '<option value="'.$dv2['ID_DVR'].'">'.htmlspecialchars(trim($dv2['TIPO'].' '.$dv2['MARCA'].' '.$dv2['MODELO']).' ('.$dv2['UBICACION'].')').'</option>';
                                             }
                                             ?>
                                         </select>
