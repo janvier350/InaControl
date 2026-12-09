@@ -29,7 +29,7 @@ $zonas = [];
 $qc = $conexion->query("SELECT * FROM CCTV_CAMARA WHERE ESTADO = 'A' ORDER BY UBICACION, MARCA");
 while ($c = mysqli_fetch_assoc($qc)) {
     $camaras[] = $c;
-    $zona = $c['UBICACION'] ?: 'Sin zona';
+    $zona = $c['ZONA'] ?: ($c['UBICACION'] ?: 'Sin zona');
     if (!in_array($zona, $zonas, true)) { $zonas[] = $zona; }
 }
 sort($zonas);
@@ -150,7 +150,7 @@ try {
                 <?php if ($errorPropuestas): ?>
                     <div class="alert alert-warning"><?php echo htmlspecialchars($errorPropuestas); ?></div>
                 <?php endif; ?>
-                <p class="text-muted small"><i class="bi bi-info-circle"></i> Arrastra las cámaras entre columnas para simular. "Guardar como Propuesta" la deja guardada para revisarla o presentarla después, sin tocar el sistema real. "Aplicar al Sistema Real" sí actualiza el DVR/NVR de cada cámara de verdad.</p>
+                <p class="text-muted small"><i class="bi bi-info-circle"></i> Arrastra las cámaras entre columnas para simular. "Guardar como Propuesta" la deja guardada para revisarla o presentarla después, sin tocar el sistema real. "Aplicar al Sistema Real" sí actualiza el DVR/NVR de cada cámara de verdad (antes de aplicar, se guarda automáticamente un respaldo de cómo estaba, seleccionable en el listado de propuestas, por si hay que deshacerlo).</p>
 
                 <div class="d-flex gap-3 align-items-start" style="overflow-x:auto; padding-bottom: 10px;">
                     <?php foreach ($dvrs as $d):
@@ -200,12 +200,15 @@ try {
 
 <?php
 function renderCamCard($cam) {
-    $zona = htmlspecialchars($cam['UBICACION'] ?: 'Sin zona');
-    $nombre = htmlspecialchars(trim($cam['MARCA'].' '.$cam['MODELO']));
-    return '<div class="cam-card" draggable="true" data-cam-id="'.$cam['ID_CAMARA'].'" data-zona="'.$zona.'" ondragstart="onDragStart(event)" ondragend="onDragEnd(event)">'
+    $zonaReal = $cam['ZONA'] ?: ($cam['UBICACION'] ?: 'Sin zona');
+    $zonaAttr = htmlspecialchars($zonaReal);
+    $nombre = htmlspecialchars($cam['UBICACION'] ?: trim($cam['MARCA'].' '.$cam['MODELO']));
+    $marcaModelo = htmlspecialchars(trim($cam['MARCA'].' '.$cam['MODELO']));
+    return '<div class="cam-card" draggable="true" data-cam-id="'.$cam['ID_CAMARA'].'" data-zona="'.$zonaAttr.'" ondragstart="onDragStart(event)" ondragend="onDragEnd(event)">'
         .'<i class="bi bi-grip-vertical"></i>'
         .'<div class="flex-grow-1"><div class="fw-bold">'.$nombre.'</div>'
-        .'<span class="badge bg-light text-dark border zona-pill">'.$zona.'</span></div>'
+        .'<div class="small text-muted">'.$marcaModelo.'</div>'
+        .'<span class="badge bg-light text-dark border zona-pill">'.$zonaAttr.'</span></div>'
         .'</div>';
 }
 ?>
@@ -287,7 +290,10 @@ function enviarForm(action, campos) {
 
 function guardarDistribucion() {
     var asignaciones = recolectarAsignaciones();
-    if (!confirm('¿Aplicar esta distribución al sistema real? Se actualizará el DVR/NVR asignado de verdad en ' + asignaciones.length + ' cámaras.')) {
+    var respuesta = prompt('Vas a ACTUALIZAR DE VERDAD el DVR/NVR de ' + asignaciones.length + ' cámaras en el sistema real.\n\nSi estás segura, escribe APLICAR para continuar:');
+    if (respuesta === null) return;
+    if (respuesta.trim().toUpperCase() !== 'APLICAR') {
+        alert('No se aplicó ningún cambio (no escribiste "APLICAR").');
         return;
     }
     enviarForm('class/CCTV_Guardar_Redistribucion.php', { asignaciones: JSON.stringify(asignaciones) });

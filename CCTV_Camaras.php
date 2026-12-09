@@ -33,6 +33,15 @@ if (!empty($_SESSION['iduser'])) {
 }
 $totalCamarasActivas = (int) mysqli_fetch_row($conexion->query("SELECT COUNT(*) FROM CCTV_CAMARA WHERE ESTADO = 'A'"))[0];
 
+$zonasCatalogo = [];
+$errorZonas = null;
+try {
+    $qZonaCat = $conexion->query("SELECT NOMBRE FROM CCTV_ZONA WHERE ESTADO = 'A' ORDER BY NOMBRE");
+    while ($zc = mysqli_fetch_assoc($qZonaCat)) { $zonasCatalogo[] = $zc['NOMBRE']; }
+} catch (\mysqli_sql_exception $e) {
+    $errorZonas = "Falta ejecutar sql/CCTV_CAMARA_ZONA.sql para habilitar el catálogo de zonas.";
+}
+
 // Subred más usada, para sugerirla por defecto en el buscador de IPs disponibles
 $subredSugerida = '192.168.11';
 $qSub = $conexion->query("SELECT SUBSTRING_INDEX(IP, '.', 3) AS SUBRED, COUNT(*) AS TOTAL FROM CCTV_CAMARA WHERE IP IS NOT NULL AND IP != '' AND ESTADO = 'A' GROUP BY SUBRED ORDER BY TOTAL DESC LIMIT 1");
@@ -99,6 +108,10 @@ if ($qSub && $rowSub = $qSub->fetch_assoc()) {
                         </div>
                     </div>
                 </div>
+
+                <?php if ($errorZonas): ?>
+                    <div class="alert alert-warning"><?php echo htmlspecialchars($errorZonas); ?></div>
+                <?php endif; ?>
 
                 <ul class="nav nav-tabs" role="tablist">
                     <li class="nav-item"><a class="nav-link active" data-bs-toggle="tab" href="#tab-registrar">Registrar</a></li>
@@ -167,9 +180,25 @@ if ($qSub && $rowSub = $qSub->fetch_assoc()) {
                                             <input type="text" class="form-control" name="claveHikconnect">
                                         </div>
                                         <div class="col-md-4 mb-3">
-                                            <label class="form-label">Ubicación / área cubierta</label>
-                                            <input type="text" class="form-control" name="ubicacion" placeholder="Bodega, Entrada principal...">
+                                            <label class="form-label">Nombre de la cámara</label>
+                                            <input type="text" class="form-control" name="ubicacion" placeholder="Ej. Bascula 1 - Oficina, Entrada principal...">
                                         </div>
+                                        <div class="col-md-4 mb-3">
+                                            <label class="form-label">Zona / sector</label>
+                                            <div class="d-flex gap-1">
+                                                <select class="form-select" name="zona" id="zonaCamRegistrar">
+                                                    <option value="">-- Seleccione --</option>
+                                                    <?php foreach ($zonasCatalogo as $z): ?>
+                                                        <option value="<?php echo htmlspecialchars($z); ?>"><?php echo htmlspecialchars($z); ?></option>
+                                                    <?php endforeach; ?>
+                                                </select>
+                                                <button type="button" class="btn btn-outline-secondary" data-bs-toggle="modal" data-bs-target="#modalNuevaZona" title="Agregar nueva zona">
+                                                    <i class="bi bi-plus-lg"></i>
+                                                </button>
+                                            </div>
+                                        </div>
+                                    </div>
+                                    <div class="row">
                                         <div class="col-md-4 mb-3">
                                             <label class="form-label">Fecha de compra</label>
                                             <input type="date" class="form-control" name="fechaCompra">
@@ -236,6 +265,19 @@ if ($qSub && $rowSub = $qSub->fetch_assoc()) {
                                             <option value="Bullet">Bullet</option>
                                         </select>
                                     </div>
+                                    <div class="col-md-3">
+                                        <select id="filtroZonaCam" class="form-select" onchange="filtrarCamaras()">
+                                            <option value="">Todas las zonas</option>
+                                            <?php
+                                            try {
+                                                $qz = $conexion->query("SELECT DISTINCT ZONA FROM CCTV_CAMARA WHERE ESTADO = 'A' AND ZONA IS NOT NULL AND ZONA <> '' ORDER BY ZONA");
+                                                while ($zv = mysqli_fetch_assoc($qz)) {
+                                                    echo '<option value="'.htmlspecialchars($zv['ZONA']).'">'.htmlspecialchars($zv['ZONA']).'</option>';
+                                                }
+                                            } catch (\mysqli_sql_exception $e) { /* columna ZONA aun no existe */ }
+                                            ?>
+                                        </select>
+                                    </div>
                                     <div class="col-md-2 d-flex gap-1">
                                         <a class="btn btn-success flex-fill" href="class/CCTV_Export_Camaras.php" title="Exportar Excel">
                                             <i class="bi bi-file-earmark-excel"></i>
@@ -285,7 +327,8 @@ if ($qSub && $rowSub = $qSub->fetch_assoc()) {
                                                 <th class="sortable" onclick="ordenarTablaCamaras(3)" style="cursor:pointer;">IP <span id="flecha-3"></span></th>
                                                 <th class="sortable" onclick="ordenarTablaCamaras(4)" style="cursor:pointer;">DVR/NVR <span id="flecha-4"></span></th>
                                                 <th class="sortable" onclick="ordenarTablaCamaras(5)" style="cursor:pointer;">UBICACIÓN <span id="flecha-5"></span></th>
-                                                <th class="sortable" onclick="ordenarTablaCamaras(6)" style="cursor:pointer;">ESTADO <span id="flecha-6"></span></th>
+                                                <th class="sortable" onclick="ordenarTablaCamaras(6)" style="cursor:pointer;">ZONA <span id="flecha-6"></span></th>
+                                                <th class="sortable" onclick="ordenarTablaCamaras(7)" style="cursor:pointer;">ESTADO <span id="flecha-7"></span></th>
                                                 <th class="no-print">ACCIONES</th>
                                             </tr>
                                         </thead>
@@ -307,7 +350,7 @@ if ($qSub && $rowSub = $qSub->fetch_assoc()) {
                                                 $ipOrden = implode('.', array_map(function($o) { return str_pad($o, 3, '0', STR_PAD_LEFT); }, explode('.', $c['IP'])));
                                             }
                                         ?>
-                                            <tr data-filtro="<?php echo htmlspecialchars($filtro); ?>" data-dvr="<?php echo (int)$c['ID_DVR']; ?>" data-tipo="<?php echo htmlspecialchars($c['TIPO_CAMARA']); ?>">
+                                            <tr data-filtro="<?php echo htmlspecialchars($filtro); ?>" data-dvr="<?php echo (int)$c['ID_DVR']; ?>" data-tipo="<?php echo htmlspecialchars($c['TIPO_CAMARA']); ?>" data-zona="<?php echo htmlspecialchars($c['ZONA'] ?? ''); ?>">
                                                 <td>
                                                     <img src="<?php echo htmlspecialchars($foto); ?>" title="Ubicación" style="width:44px;height:44px;object-fit:cover;border-radius:6px;cursor:pointer;" onclick="verImagenCam('<?php echo htmlspecialchars($foto); ?>')">
                                                     <?php if (!empty($c['CAPTURA_VISTA'])): ?>
@@ -325,6 +368,7 @@ if ($qSub && $rowSub = $qSub->fetch_assoc()) {
                                                 <td data-sort="<?php echo htmlspecialchars($ipOrden); ?>"><?php echo htmlspecialchars($c['IP'] ?: '-'); ?></td>
                                                 <td class="small" data-sort="<?php echo htmlspecialchars(strtolower($dvrLabel)); ?>"><?php echo htmlspecialchars($dvrLabel); ?></td>
                                                 <td data-sort="<?php echo htmlspecialchars(strtolower($c['UBICACION'] ?: '')); ?>"><?php echo htmlspecialchars($c['UBICACION'] ?: '-'); ?></td>
+                                                <td data-sort="<?php echo htmlspecialchars(strtolower($c['ZONA'] ?? '')); ?>"><?php echo htmlspecialchars($c['ZONA'] ?? '-'); ?></td>
                                                 <td data-sort="Activa"><span class="badge bg-success">Activa</span></td>
                                                 <td class="no-print">
                                                     <button class="btn btn-sm btn-outline-warning" data-bs-toggle="modal" data-bs-target="#modalEditarCam"
@@ -389,7 +433,23 @@ if ($qSub && $rowSub = $qSub->fetch_assoc()) {
                     </div>
                     <div class="row">
                         <div class="col-md-4 mb-3"><label class="form-label">Clave HikConnect</label><input class="form-control" name="claveHikconnect" id="editClaveHikconnectCam"></div>
-                        <div class="col-md-4 mb-3"><label class="form-label">Ubicación</label><input class="form-control" name="ubicacion" id="editUbicacionCam"></div>
+                        <div class="col-md-4 mb-3"><label class="form-label">Nombre de la cámara</label><input class="form-control" name="ubicacion" id="editUbicacionCam"></div>
+                        <div class="col-md-4 mb-3">
+                            <label class="form-label">Zona / sector</label>
+                            <div class="d-flex gap-1">
+                                <select class="form-select" name="zona" id="editZonaCam">
+                                    <option value="">-- Seleccione --</option>
+                                    <?php foreach ($zonasCatalogo as $z): ?>
+                                        <option value="<?php echo htmlspecialchars($z); ?>"><?php echo htmlspecialchars($z); ?></option>
+                                    <?php endforeach; ?>
+                                </select>
+                                <button type="button" class="btn btn-outline-secondary" data-bs-toggle="modal" data-bs-target="#modalNuevaZona" title="Agregar nueva zona">
+                                    <i class="bi bi-plus-lg"></i>
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="row">
                         <div class="col-md-4 mb-3"><label class="form-label">Fecha compra</label><input type="date" class="form-control" name="fechaCompra" id="editFechaCompraCam"></div>
                     </div>
                     <div class="row">
@@ -431,6 +491,24 @@ if ($qSub && $rowSub = $qSub->fetch_assoc()) {
                         </select>
                     </div>
                     <div class="text-end"><button type="submit" class="btn btn-primary">Guardar cambios</button></div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Modal Nueva Zona -->
+<div class="modal fade" id="modalNuevaZona" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header"><h5 class="modal-title">Nueva Zona</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+            <div class="modal-body">
+                <form method="POST" action="class/Insert_Zona.php">
+                    <div class="mb-2">
+                        <label class="form-label">Nombre de la zona</label>
+                        <input class="form-control" name="nombre" placeholder="Ej. Perímetro Norte" required autofocus>
+                    </div>
+                    <div class="text-end"><button type="submit" class="btn btn-success">Guardar</button></div>
                 </form>
             </div>
         </div>
@@ -530,6 +608,7 @@ function cargarCamara(c) {
     document.getElementById('editClaveCam').value = c.CLAVE || '';
     document.getElementById('editClaveHikconnectCam').value = c.CLAVE_HIKCONNECT || '';
     document.getElementById('editUbicacionCam').value = c.UBICACION || '';
+    document.getElementById('editZonaCam').value = c.ZONA || '';
     document.getElementById('editFechaCompraCam').value = c.FECHA_COMPRA || '';
     document.getElementById('editObservacionCam').value = c.OBSERVACION || '';
     document.getElementById('editEstadoCam').value = c.ESTADO || 'A';
@@ -572,11 +651,14 @@ function filtrarCamaras() {
     const texto = document.getElementById('buscadorCam').value.toLowerCase();
     const dvr = document.getElementById('filtroDvrCam').value;
     const tipo = document.getElementById('filtroTipoCam').value;
+    const zonaEl = document.getElementById('filtroZonaCam');
+    const zona = zonaEl ? zonaEl.value : '';
     document.querySelectorAll('#tablaCamaras tbody tr').forEach(function(fila) {
         const okTexto = fila.dataset.filtro.indexOf(texto) !== -1;
         const okDvr = !dvr || fila.dataset.dvr === dvr;
         const okTipo = !tipo || fila.dataset.tipo === tipo;
-        fila.style.display = (okTexto && okDvr && okTipo) ? '' : 'none';
+        const okZona = !zona || fila.dataset.zona === zona;
+        fila.style.display = (okTexto && okDvr && okTipo && okZona) ? '' : 'none';
     });
 }
 function verImagenCam(src) {

@@ -14,6 +14,7 @@ $usuario          = mysqli_real_escape_string($conexion, trim($_POST['usuario'] 
 $clave            = mysqli_real_escape_string($conexion, trim($_POST['clave'] ?? ''));
 $claveHikconnect  = mysqli_real_escape_string($conexion, trim($_POST['claveHikconnect'] ?? ''));
 $ubicacion        = mysqli_real_escape_string($conexion, trim($_POST['ubicacion'] ?? ''));
+$zona             = mysqli_real_escape_string($conexion, trim($_POST['zona'] ?? ''));
 $fechaCompra      = trim($_POST['fechaCompra'] ?? '');
 $fechaCompraSql   = $fechaCompra !== '' ? "'" . mysqli_real_escape_string($conexion, $fechaCompra) . "'" : 'NULL';
 $observacion      = mysqli_real_escape_string($conexion, trim($_POST['observacion'] ?? ''));
@@ -48,8 +49,8 @@ $foto = subirImagenCamara('foto');
 $capturaVista = subirImagenCamara('capturaVista');
 
 $sql = "INSERT INTO CCTV_CAMARA
-    (ID_DVR, MARCA, MODELO, IP, NUMERO_SERIE, USUARIO, CLAVE, CLAVE_HIKCONNECT, COMPARTIDA_HIKCONNECT, TIPO_CAMARA, UBICACION, FECHA_COMPRA, OBSERVACION, FOTO, CAPTURA_VISTA, ESTADO)
-    VALUES ($idDvr, '$marca', '$modelo', '$ip', '$numeroSerie', '$usuario', '$clave', '$claveHikconnect', $compartida, '$tipoCamara', '$ubicacion', $fechaCompraSql, '$observacion', '$foto', '$capturaVista', 'A')";
+    (ID_DVR, MARCA, MODELO, IP, NUMERO_SERIE, USUARIO, CLAVE, CLAVE_HIKCONNECT, COMPARTIDA_HIKCONNECT, TIPO_CAMARA, UBICACION, ZONA, FECHA_COMPRA, OBSERVACION, FOTO, CAPTURA_VISTA, ESTADO)
+    VALUES ($idDvr, '$marca', '$modelo', '$ip', '$numeroSerie', '$usuario', '$clave', '$claveHikconnect', $compartida, '$tipoCamara', '$ubicacion', '$zona', $fechaCompraSql, '$observacion', '$foto', '$capturaVista', 'A')";
 
 if ($conexion->query($sql) === TRUE) {
     echo "<script>alert('Cámara registrada correctamente.'); window.location.href = '../CCTV_Camaras.php';</script>";

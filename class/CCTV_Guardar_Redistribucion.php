@@ -20,6 +20,21 @@ if (!is_array($asignaciones)) {
 try {
     $conexion->begin_transaction();
 
+    // Respaldo automatico: guarda como propuesta la distribucion REAL tal
+    // como estaba justo antes de aplicar este cambio, para poder restaurarla
+    // con un clic si algo sale mal.
+    $idUsuario = $_SESSION['iduser'] ?? null;
+    $nombreRespaldo = 'Respaldo automático antes de aplicar - ' . date('d/m/Y H:i');
+    $stmtResp = mysqli_prepare($conexion, "INSERT INTO CCTV_DISTRIBUCION_PROPUESTA (NOMBRE, ID_USUARIO) VALUES (?, ?)");
+    mysqli_stmt_bind_param($stmtResp, "si", $nombreRespaldo, $idUsuario);
+    mysqli_stmt_execute($stmtResp);
+    $idRespaldo = $conexion->insert_id;
+
+    $stmtRespD = mysqli_prepare($conexion, "INSERT INTO CCTV_DISTRIBUCION_DETALLE (ID_PROPUESTA, ID_CAMARA, ID_DVR)
+        SELECT ?, ID_CAMARA, ID_DVR FROM CCTV_CAMARA WHERE ESTADO = 'A'");
+    mysqli_stmt_bind_param($stmtRespD, "i", $idRespaldo);
+    mysqli_stmt_execute($stmtRespD);
+
     $stmt = mysqli_prepare($conexion, "UPDATE CCTV_CAMARA SET ID_DVR = ? WHERE ID_CAMARA = ?");
     foreach ($asignaciones as $a) {
         $idCamara = (int)($a['idCamara'] ?? 0);
