@@ -15,6 +15,7 @@ $usuario          = mysqli_real_escape_string($conexion, trim($_POST['usuario'] 
 $clave            = mysqli_real_escape_string($conexion, trim($_POST['clave'] ?? ''));
 $claveHikconnect  = mysqli_real_escape_string($conexion, trim($_POST['claveHikconnect'] ?? ''));
 $ubicacion        = mysqli_real_escape_string($conexion, trim($_POST['ubicacion'] ?? ''));
+$zona             = mysqli_real_escape_string($conexion, trim($_POST['zona'] ?? ''));
 $fechaCompra      = trim($_POST['fechaCompra'] ?? '');
 $fechaCompraSql   = $fechaCompra !== '' ? "'" . mysqli_real_escape_string($conexion, $fechaCompra) . "'" : 'NULL';
 $observacion      = mysqli_real_escape_string($conexion, trim($_POST['observacion'] ?? ''));
@@ -62,7 +63,7 @@ $sql = "UPDATE CCTV_CAMARA SET
     TIPO_CAMARA='$tipoCamara', MARCA='$marca', MODELO='$modelo', ID_DVR=$idDvr, IP='$ip',
     NUMERO_SERIE='$numeroSerie', USUARIO='$usuario', CLAVE='$clave', CLAVE_HIKCONNECT='$claveHikconnect',
     COMPARTIDA_HIKCONNECT=$compartida,
-    UBICACION='$ubicacion', FECHA_COMPRA=$fechaCompraSql, OBSERVACION='$observacion', ESTADO='$estado' $fotoSql $capturaVistaSql
+    UBICACION='$ubicacion', ZONA='$zona', FECHA_COMPRA=$fechaCompraSql, OBSERVACION='$observacion', ESTADO='$estado' $fotoSql $capturaVistaSql
     WHERE ID_CAMARA = $idCamara";
 
 if ($conexion->query($sql) === TRUE) {
