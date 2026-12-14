@@ -20,6 +20,19 @@ if (!function_exists('textoConSaltos')) {
         return nl2br(htmlspecialchars(limpiarSaltos($texto)));
     }
 }
+if (!function_exists('esFueraHorario')) {
+    // Horario normal: lunes a viernes, 08:30 a 17:00.
+    function esFueraHorario($fecha, $horaInicio, $horaFin) {
+        if (empty($fecha)) { return false; }
+        $diaSemana = (int)date('N', strtotime($fecha)); // 1=lunes ... 7=domingo
+        if ($diaSemana >= 6) { return true; }
+        $inicio = $horaInicio ?: '00:00:00';
+        $fin = $horaFin ?: $inicio;
+        if ($inicio < '08:30:00') { return true; }
+        if ($fin > '17:00:00') { return true; }
+        return false;
+    }
+}
 
 error_reporting(E_ALL);
 ini_set('display_errors', 1);
@@ -83,6 +96,10 @@ switch($row['ESTADO_SOPORTE']) {
     $start = !empty($row['HORA_INICIO']) ? $row['FECHA_SOPORTE'] . 'T' . $row['HORA_INICIO'] : $row['FECHA_SOPORTE'];
 $end = !empty($row['HORA_FIN']) ? $row['FECHA_SOPORTE'] . 'T' . $row['HORA_FIN'] : null;
 
+    $fueraHorario = esFueraHorario($row['FECHA_SOPORTE'], $row['HORA_INICIO'], $row['HORA_FIN']);
+    $clases = ['customizable-event'];
+    if ($fueraHorario) { $clases[] = 'fuera-horario'; }
+
     $eventos[] = array(
         'id' => $row['ID_CALENDARIO_SOPORTE'],
         'title' => $row['CLIENTE'] ,
@@ -96,7 +113,7 @@ $end = !empty($row['HORA_FIN']) ? $row['FECHA_SOPORTE'] . 'T' . $row['HORA_FIN']
         'backgroundColor' => $color, // Fondo del evento con el color del estado
         'borderColor' => $color, // Borde del evento con el mismo color
         // 'textColor' => '#ffffff', // Texto en blanco para contraste
-        'classNames' => ['customizable-event'],
+        'classNames' => $clases,
         'extendedProps' => array(
             'cita' => $row['ESTADO_SOPORTE'],
             'tecnico' => $row['TECNICO'],
@@ -107,7 +124,8 @@ $end = !empty($row['HORA_FIN']) ? $row['FECHA_SOPORTE'] . 'T' . $row['HORA_FIN']
             'idSoporte' => $row['ID_SOPORTE'],
             'fecha' => $row['FECHA_SOPORTE'],
             'horaInicio' => $row['HORA_INICIO'],
-            'horaFin' => $row['HORA_FIN']
+            'horaFin' => $row['HORA_FIN'],
+            'fueraHorario' => $fueraHorario
         )
     );
 }
@@ -140,8 +158,8 @@ $end = !empty($row['HORA_FIN']) ? $row['FECHA_SOPORTE'] . 'T' . $row['HORA_FIN']
     
    <style>
  .fc-event {
-    background-color: #C3D4EF !important; /* Lavanda pastel */
-    border: none !important;
+    background-color: #C3D4EF; /* Lavanda pastel por defecto, se sobreescribe por estado */
+    border: none;
     color: #000 !important; /* Mejor contraste con fondo claro */
     font-weight: bold;
     border-radius: 8px;
@@ -149,11 +167,28 @@ $end = !empty($row['HORA_FIN']) ? $row['FECHA_SOPORTE'] . 'T' . $row['HORA_FIN']
   }
 
   .fc-event:hover {
-    background-color: #fcbf08 !important; /* Hover más oscuro */
+    filter: brightness(0.93);
     cursor: pointer;
     box-shadow: 0 0 8px rgba(0, 0, 0, 0.15);
   }
-  
+
+  .fc-event.fuera-horario {
+    border-left: 5px solid #4A148C !important;
+    box-shadow: inset 0 0 0 1px #4A148C33;
+  }
+
+  .evento-chip { line-height: 1.25; padding: 1px 2px; }
+  .evento-chip .evento-hora { font-size: 0.78em; white-space: nowrap; }
+  .evento-chip .evento-titulo { font-size: 0.82em; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .evento-chip .evento-sub { font-size: 0.72em; font-weight: 400; opacity: 0.85; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .evento-chip .bi-moon-stars-fill { color: #4A148C; }
+
+  .leyenda-fuera-horario {
+    display: inline-flex; align-items: center; gap: 6px;
+    padding: 4px 10px; border-radius: 4px; background: #f3e8ff;
+    border-left: 5px solid #4A148C; font-size: 0.85em;
+  }
+
   .Publicado {
   border-top: 1px solid #b2dba1;
   border-bottom: 1px solid #b2dba1;
@@ -537,8 +572,8 @@ $end = !empty($row['HORA_FIN']) ? $row['FECHA_SOPORTE'] . 'T' . $row['HORA_FIN']
                  <span class="Confirmada">Confirmada</span>
                  <!--<span class="Facturado">Facturado</span>-->
                  <!--<span class="Cobrado">Cobrado</span>-->
-                 
-                  
+                 <span class="leyenda-fuera-horario"><i class="bi bi-moon-stars-fill"></i> Fuera de horario habitual (fin de semana / fuera de 8:30-17:00)</span>
+
                   <!--<span class="Aprobado">Aprobado</span>-->
                   <!--<span class="Atrasado">Atrasado</span>-->
                   
@@ -1126,6 +1161,23 @@ document.addEventListener('DOMContentLoaded', function() {
         events: <?php echo json_encode($eventos ?? []); ?>, // Usa array vacío si $eventos es null
 
         themeSystem: 'bootstrap5',
+        eventDisplay: 'block',
+        dayMaxEventRows: 3,
+        eventTimeFormat: { hour: '2-digit', minute: '2-digit', hour12: false },
+        eventContent: function(arg) {
+            var props = arg.event.extendedProps;
+            function esc(s) {
+                return (s == null ? '' : String(s))
+                    .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+            }
+            var html = '<div class="evento-chip' + (props.fueraHorario ? ' fuera-horario' : '') + '">';
+            html += '<div class="evento-hora">' + esc(arg.timeText) + (props.fueraHorario ? ' <i class="bi bi-moon-stars-fill"></i>' : '') + '</div>';
+            html += '<div class="evento-titulo">' + esc(arg.event.title) + '</div>';
+            if (props.consulta) { html += '<div class="evento-sub"><i class="bi bi-wrench-adjustable"></i> ' + esc(props.consulta) + '</div>'; }
+            if (props.tecnico) { html += '<div class="evento-sub"><i class="bi bi-person"></i> ' + esc(props.tecnico) + '</div>'; }
+            html += '</div>';
+            return { html: html };
+        },
         dateClick: function(info) {
             document.getElementById('fechaSoporte').value = info.dateStr.substring(0, 10);
             new bootstrap.Modal(document.getElementById('editModal')).show();
