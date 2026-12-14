@@ -77,6 +77,12 @@
                         Calendario soportes
                     </a>
                 </li>
+                <li>
+                    <a href="SCH_Paletas.php">
+                        <i class="metismenu-icon pe-7s-palette"></i>
+                        Colores del Calendario
+                    </a>
+                </li>
                 <!--<li>-->
                 <!--    <a href="SCH_Calendar.php">-->
                 <!--        <i class="metismenu-icon pe-7s-display2"></i>-->
