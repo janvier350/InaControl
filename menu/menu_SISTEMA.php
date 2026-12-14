@@ -224,9 +224,9 @@
                     </a>
                 </li>
                 <li>
-                   <a href="ACC_SOPORTE.php">
-                        <i class="metismenu-icon pe-7s-users"></i>
-                        Claves
+                   <a href="ACC_Renovaciones.php">
+                        <i class="metismenu-icon pe-7s-key"></i>
+                        Accesos y Vencimientos
                     </a>
                 </li>
                 <li>
