@@ -235,25 +235,10 @@
                 <li class="app-sidebar__heading">Accesos</li>
                 
                 <li>
-                    <a href="ACC_Acceso.php#">
-                        <i class="metismenu-icon pe-7s-users"></i>
-                        Claves
-                        <i class="metismenu-state-icon pe-7s-angle-down caret-left"></i>
+                    <a href="ACC_Renovaciones.php">
+                        <i class="metismenu-icon pe-7s-key"></i>
+                        Accesos y Vencimientos
                     </a>
-                    <ul>
-                        <li>
-                            <a href="ACC_SOPORTE.php">
-                                <i class="metismenu-icon">
-                                </i>Accesos
-                            </a>
-                        </li>
-                        <li>
-                            <!--<a href="PNC_UsuarioListado.php">
-                                <i class="metismenu-icon">
-                                </i>Listado
-                            </a>-->
-                        </li>
-                    </ul>
                 </li>
                 
             </ul>

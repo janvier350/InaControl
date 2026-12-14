@@ -5,6 +5,7 @@ require_once("class/funciones.php");
 require_once("class/conexionBD.php");
  $conexion = conectarse("utf8");
  $conexion->set_charset("utf8");
+ require_once("widgets/widget_renovaciones.php");
 
 if (!function_exists('limpiarSaltos')) {
     function limpiarSaltos($texto) {
@@ -550,9 +551,24 @@ $end = !empty($row['HORA_FIN']) ? $row['FECHA_SOPORTE'] . 'T' . $row['HORA_FIN']
                                 </div>
                                     
                             </div>
-                        </div>   
-                                
-                        
+                        </div>
+
+                        <?php if (!$renovError && ($renovVencidos > 0 || $renovPorVencer > 0)): ?>
+                        <div class="alert <?php echo $renovVencidos > 0 ? 'alert-danger' : 'alert-warning'; ?> alert-dismissible fade show mx-3">
+                            <i class="bi bi-exclamation-triangle-fill"></i>
+                            <strong>Vencimientos de accesos:</strong>
+                            <?php
+                                $textos = [];
+                                foreach (array_slice($renovServicios, 0, 5) as $rs) {
+                                    $d = $rs['DIAS_RESTANTES'];
+                                    $textos[] = htmlspecialchars($rs['NOMBRE_SERVICIO']) . ' (' . ($d < 0 ? 'vencido hace ' . abs($d) . ' día(s)' : 'en ' . $d . ' día(s)') . ')';
+                                }
+                                echo implode(', ', $textos);
+                            ?>
+                            — <a href="ACC_Renovaciones.php">ver todos</a>
+                            <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+                        </div>
+                        <?php endif; ?>
                         <div class="tab-content">
                             <div class="tab-pane tabs-animation fade show active" id="tab-content-0" role="tabpanel">
                                 <div class="main-card mb-3 card">

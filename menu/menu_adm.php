@@ -268,6 +268,13 @@
                     </a>
                 </li>
 
+                <li>
+                    <a href="ACC_Renovaciones.php">
+                        <i class="metismenu-icon pe-7s-key"></i>
+                        Accesos y Vencimientos
+                    </a>
+                </li>
+
                 <li class="app-sidebar__heading">Tutoriales</li>
                 
                 <li>

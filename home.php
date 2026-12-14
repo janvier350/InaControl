@@ -215,17 +215,25 @@ if(!isset($_SESSION["rol"])){
                             <!--    </div>-->
                             <!--</div>-->
                             <div class="col-md-6 col-xl-4">
-                              <!--   <div class="card mb-3 widget-content bg-danger">
+                                <?php
+                                require_once("widgets/widget_renovaciones.php");
+                                $renovBg = $renovVencidos > 0 ? 'bg-danger' : ($renovPorVencer > 0 ? 'bg-warning' : 'bg-success');
+                                $renovLabel = $renovVencidos > 0 ? ($renovVencidos . ' vencido(s)') : ($renovPorVencer > 0 ? ($renovPorVencer . ' por vencer') : 'Al dia');
+                                $renovProximo = !empty($renovServicios) ? $renovServicios[0] : null;
+                                ?>
+                                <a href="ACC_Renovaciones.php" class="text-decoration-none">
+                                <div class="card mb-3 widget-content <?php echo $renovBg; ?>">
                                     <div class="widget-content-wrapper text-white">
                                         <div class="widget-content-left">
-                                            <div class="widget-heading">Citas Vencidas</div>
-                                            <div class="widget-subheading">No Concretadas</div>
+                                            <div class="widget-heading">Vencimientos</div>
+                                            <div class="widget-subheading"><?php echo $renovProximo ? htmlspecialchars($renovProximo['NOMBRE_SERVICIO']) : 'Dominio, hosting, licencias'; ?></div>
                                         </div>
                                         <div class="widget-content-right">
-                                            <div class="widget-numbers text-white"><span>15</span></div>                                          
+                                            <div class="widget-numbers text-white"><span><?php echo htmlspecialchars($renovLabel); ?></span></div>
                                         </div>
                                     </div>
-                                </div> -->
+                                </div>
+                                </a>
                             </div>
                             <div class="d-xl-none d-lg-block col-md-6 col-xl-4">
                                 <div class="card mb-3 widget-content bg-premium-dark">
