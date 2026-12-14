@@ -72,27 +72,44 @@ $query = "SELECT
 
 $resultado = $conexion->query($query);
 
+// Colores por estado: se usa la paleta activa del usuario (SCH_Paletas.php) si existe,
+// si no hay tabla todavía o el estado no está en la paleta, se cae a estos valores por defecto.
+$coloresPorDefecto = [
+    'Confirmada' => ['fondo' => '#81C784', 'letra' => '#000000'],
+    'Pendiente'  => ['fondo' => '#FFF176', 'letra' => '#000000'],
+    'Cancelada'  => ['fondo' => '#FF8A65', 'letra' => '#000000'],
+    'Facturado'  => ['fondo' => '#FF8A65', 'letra' => '#000000'],
+    'Cobrado'    => ['fondo' => '#64B5F6', 'letra' => '#000000'],
+];
+$colorDefault = ['fondo' => '#B0BEC5', 'letra' => '#000000'];
+$coloresPaleta = [];
+try {
+    $idUsuarioSesion = (int)($_SESSION['iduser'] ?? 0);
+    $idPaletaActiva = null;
+    $qa = $conexion->query("SELECT ID_PALETA FROM SCH_PALETA_USUARIO WHERE ID_USUARIO = $idUsuarioSesion");
+    if ($ra = mysqli_fetch_assoc($qa)) { $idPaletaActiva = (int)$ra['ID_PALETA']; }
+    if (!$idPaletaActiva) {
+        $qs = $conexion->query("SELECT ID_PALETA FROM SCH_PALETA WHERE ES_SISTEMA = 1 AND ESTADO = 'A' ORDER BY ID_PALETA LIMIT 1");
+        if ($rs = mysqli_fetch_assoc($qs)) { $idPaletaActiva = (int)$rs['ID_PALETA']; }
+    }
+    if ($idPaletaActiva) {
+        $qc = $conexion->query("SELECT ESTADO_SOPORTE, COLOR_FONDO, COLOR_LETRA FROM SCH_PALETA_COLOR WHERE ID_PALETA = $idPaletaActiva");
+        while ($c = mysqli_fetch_assoc($qc)) {
+            $coloresPaleta[$c['ESTADO_SOPORTE']] = ['fondo' => $c['COLOR_FONDO'], 'letra' => $c['COLOR_LETRA']];
+        }
+    }
+} catch (\mysqli_sql_exception $e) {
+    // Tablas de paleta no creadas todavía: se usan los colores por defecto.
+}
+
 $eventos = array();
 
 while ($row = $resultado->fetch_assoc()) {
-   // Determinar color según estado con paleta mejorada UX pastel
-switch($row['ESTADO_SOPORTE']) {
-    case 'Confirmada':
-        $color = '#81C784'; // Verde pastel
-        break;
-    case 'Pendiente':
-        $color = '#FFF176'; // Amarillo pastel
-        break;
-    case 'Facturado':
-        $color = '#FF8A65'; // Rojo coral suave
-        break;
-    case 'Cobrado':
-        $color = '#64B5F6'; // Azul pastel
-        break;
-    default:
-        $color = '#B0BEC5'; // Gris lavanda
-    }
-    
+    $estadoActual = $row['ESTADO_SOPORTE'];
+    $colorInfo = $coloresPaleta[$estadoActual] ?? ($coloresPorDefecto[$estadoActual] ?? $colorDefault);
+    $color = $colorInfo['fondo'];
+    $colorLetra = $colorInfo['letra'];
+
     $start = !empty($row['HORA_INICIO']) ? $row['FECHA_SOPORTE'] . 'T' . $row['HORA_INICIO'] : $row['FECHA_SOPORTE'];
 $end = !empty($row['HORA_FIN']) ? $row['FECHA_SOPORTE'] . 'T' . $row['HORA_FIN'] : null;
 
@@ -112,7 +129,7 @@ $end = !empty($row['HORA_FIN']) ? $row['FECHA_SOPORTE'] . 'T' . $row['HORA_FIN']
         'description' => 'Estado: ' . $row['ESTADO_SOPORTE'] . ' - ' . $row['COMENTARIO'],
         'backgroundColor' => $color, // Fondo del evento con el color del estado
         'borderColor' => $color, // Borde del evento con el mismo color
-        // 'textColor' => '#ffffff', // Texto en blanco para contraste
+        'textColor' => $colorLetra, // Color de letra definido en la paleta activa
         'classNames' => $clases,
         'extendedProps' => array(
             'cita' => $row['ESTADO_SOPORTE'],
@@ -160,7 +177,7 @@ $end = !empty($row['HORA_FIN']) ? $row['FECHA_SOPORTE'] . 'T' . $row['HORA_FIN']
  .fc-event {
     background-color: #C3D4EF; /* Lavanda pastel por defecto, se sobreescribe por estado */
     border: none;
-    color: #000 !important; /* Mejor contraste con fondo claro */
+    color: #000; /* Por defecto negro; cada evento trae su propio color de letra (inline) desde la paleta activa */
     font-weight: bold;
     border-radius: 8px;
     padding: 2px 6px;
