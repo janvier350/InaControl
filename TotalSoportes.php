@@ -175,6 +175,7 @@ $result_horas = $conexion->query($sql_horas_dia);
     
     <!--<canvas id="graficoSoportes" width="400" height="400"></canvas>-->
 <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.8.1/font/bootstrap-icons.css" rel="stylesheet">
   <style>
         .filter-box {
             background: #f8f9fa;
@@ -184,6 +185,16 @@ $result_horas = $conexion->query($sql_horas_dia);
         }
         .export-btn {
             margin-left: 10px;
+        }
+        .fila-fuera-horario {
+            background-color: #f3e8ff !important;
+            border-left: 4px solid #4A148C;
+        }
+        .badge-fuera-horario {
+            background-color: #4A148C;
+            color: #fff;
+            font-size: 0.7em;
+            margin-left: 6px;
         }
     </style>
     <!--
@@ -803,16 +814,17 @@ $result_horas = $conexion->query($sql_horas_dia);
                                         <?php
 
                                        $conexion->query("SET lc_time_names = 'es_ES'");
-                                     $sql_horas_dia = "SELECT 
+                                     $sql_horas_dia = "SELECT
                                                         DAYNAME(FECHA_SOPORTE) AS dia_semana,
                                                         DAY(FECHA_SOPORTE) AS dia_mes,
                                                         C.SOPORTE AS tipo_soporte,
-                                                        ROUND(SUM(TIMESTAMPDIFF(MINUTE, HORA_INICIO, HORA_FIN)) / 60, 2) AS horas
-                                                    FROM 
+                                                        ROUND(SUM(TIMESTAMPDIFF(MINUTE, HORA_INICIO, HORA_FIN)) / 60, 2) AS horas,
+                                                        MAX(CASE WHEN DAYOFWEEK(A.FECHA_SOPORTE) IN (1,7) OR A.HORA_INICIO < '08:30:00' OR A.HORA_FIN > '17:00:00' THEN 1 ELSE 0 END) AS fuera_horario
+                                                    FROM
                                                         COTI_CALENDARIO A
-                                                    LEFT JOIN 
+                                                    LEFT JOIN
                                                         COTI_TIPO_SOPORTE C ON A.ID_SOPORTE = C.ID_TIPO_SOPORTE
-                                                    WHERE 
+                                                    WHERE
                                                         A.ESTADO_SOPORTE = 'Confirmada'
                                                         AND MONTH(A.FECHA_SOPORTE) = ?
                                                         AND YEAR(A.FECHA_SOPORTE) = ?";
@@ -833,19 +845,22 @@ $result_horas = $conexion->query($sql_horas_dia);
                                         $stmt->execute();
                                         $result_horas = $stmt->get_result();
                                         $total_horas = 0;
-                                        while ($row = $result_horas->fetch_assoc()): 
+                                        while ($row = $result_horas->fetch_assoc()):
                                             $total_horas += $row['horas'];
+                                            $esFuera = !empty($row['fuera_horario']);
                                         ?>
-                                            <tr>
+                                            <tr class="<?= $esFuera ? 'fila-fuera-horario' : '' ?>">
                                                 <td><?= ucfirst(strtolower($row['dia_semana'])) ?></td>
                                                 <td><?= $row['dia_mes'] ?></td>
                                                 <td><?= $row['tipo_soporte'] ?></td>
-                                                <td><strong><?php 
+                                                <td><strong><?php
                                                             $horas_decimal = $row['horas'];
                                                             $horas = floor($horas_decimal);
                                                             $minutos = round(($horas_decimal - $horas) * 60);
                                                             echo "$horas hrs $minutos min";
-                                                            ?></strong></td>
+                                                            ?></strong>
+                                                    <?php if ($esFuera): ?><span class="badge badge-fuera-horario"><i class="bi bi-moon-stars-fill"></i> Fuera de horario</span><?php endif; ?>
+                                                </td>
                                             </tr>
                                         <?php endwhile; ?>
                                     </tbody>
@@ -904,7 +919,8 @@ $result_horas = $conexion->query($sql_horas_dia);
                                             DAYNAME(FECHA_SOPORTE) AS dia_semana,
                                             DAY(FECHA_SOPORTE) AS dia_mes,
                                             C.SOPORTE AS tipo_soporte,
-                                            ROUND(SUM(TIMESTAMPDIFF(MINUTE, HORA_INICIO, HORA_FIN)) / 60, 2) AS horas
+                                            ROUND(SUM(TIMESTAMPDIFF(MINUTE, HORA_INICIO, HORA_FIN)) / 60, 2) AS horas,
+                                            MAX(CASE WHEN DAYOFWEEK(A.FECHA_SOPORTE) IN (1,7) OR A.HORA_INICIO < '08:30:00' OR A.HORA_FIN > '17:00:00' THEN 1 ELSE 0 END) AS fuera_horario
                                         FROM
                                             COTI_CALENDARIO A
                                         LEFT JOIN
@@ -952,8 +968,9 @@ $result_horas = $conexion->query($sql_horas_dia);
                                                         <tbody>
                                                             <?php while ($row = $result_anual->fetch_assoc()):
                                                                 $total_horas_anual += $row['horas'];
+                                                                $esFueraAnual = !empty($row['fuera_horario']);
                                                             ?>
-                                                                <tr>
+                                                                <tr class="<?= $esFueraAnual ? 'fila-fuera-horario' : '' ?>">
                                                                     <td><?= ucfirst(strtolower($row['dia_semana'])) ?></td>
                                                                     <td><?= $row['dia_mes'] ?></td>
                                                                     <td><?= $row['tipo_soporte'] ?></td>
@@ -962,7 +979,9 @@ $result_horas = $conexion->query($sql_horas_dia);
                                                                                 $horas = floor($horas_decimal);
                                                                                 $minutos = round(($horas_decimal - $horas) * 60);
                                                                                 echo "$horas hrs $minutos min";
-                                                                                ?></strong></td>
+                                                                                ?></strong>
+                                                                        <?php if ($esFueraAnual): ?><span class="badge badge-fuera-horario"><i class="bi bi-moon-stars-fill"></i></span><?php endif; ?>
+                                                                    </td>
                                                                 </tr>
                                                             <?php endwhile; ?>
                                                         </tbody>
