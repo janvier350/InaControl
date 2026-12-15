@@ -12,6 +12,10 @@ $horaInicio    = $conexion->real_escape_string($_POST['horaInicio'] ?? '');
 $horaFin       = $conexion->real_escape_string($_POST['horaFin'] ?? '');
 $idUsuario     = (int)($_POST['idUsuario'] ?? 0);
 $idSoporte     = (int)($_POST['idSoporte'] ?? 0);
+$tipoIncidencia = $_POST['tipoIncidencia'] ?? 'Planificado';
+if (!in_array($tipoIncidencia, ['Normal', 'Planificado', 'Crítico'], true)) {
+    $tipoIncidencia = 'Planificado';
+}
 $comentario    = $_POST['comentario'] ?? '';
 
 if (!$id || !$fechaSoporte || !$horaInicio || !$horaFin || !$idUsuario || !$idSoporte) {
@@ -73,20 +77,39 @@ if (!empty($_FILES['evidenciasNuevas']) && is_array($_FILES['evidenciasNuevas'][
 
 $evidenciasGuardar = implode(',', $evidenciasFinal);
 
-$stmt = $conexion->prepare(
-    "UPDATE COTI_CALENDARIO SET
-        FECHA_SOPORTE = ?,
-        HORA_INICIO = ?,
-        HORA_FIN = ?,
-        ID_USUARIO = ?,
-        ID_SOPORTE = ?,
-        COMENTARIO = ?,
-        EVIDENCIAS = ?
-     WHERE ID_CALENDARIO_SOPORTE = ?"
-);
-$stmt->bind_param("sssiissi", $fechaSoporte, $horaInicio, $horaFin, $idUsuario, $idSoporte, $comentario, $evidenciasGuardar, $id);
+try {
+    $stmt = $conexion->prepare(
+        "UPDATE COTI_CALENDARIO SET
+            FECHA_SOPORTE = ?,
+            HORA_INICIO = ?,
+            HORA_FIN = ?,
+            ID_USUARIO = ?,
+            ID_SOPORTE = ?,
+            TIPO_INCIDENCIA = ?,
+            COMENTARIO = ?,
+            EVIDENCIAS = ?
+         WHERE ID_CALENDARIO_SOPORTE = ?"
+    );
+    $stmt->bind_param("sssiisssi", $fechaSoporte, $horaInicio, $horaFin, $idUsuario, $idSoporte, $tipoIncidencia, $comentario, $evidenciasGuardar, $id);
+    $stmt->execute();
+} catch (\mysqli_sql_exception $e) {
+    // Columna TIPO_INCIDENCIA no creada todavía (falta ejecutar sql/COTI_CALENDARIO_TIPO_INCIDENCIA.sql)
+    $stmt = $conexion->prepare(
+        "UPDATE COTI_CALENDARIO SET
+            FECHA_SOPORTE = ?,
+            HORA_INICIO = ?,
+            HORA_FIN = ?,
+            ID_USUARIO = ?,
+            ID_SOPORTE = ?,
+            COMENTARIO = ?,
+            EVIDENCIAS = ?
+         WHERE ID_CALENDARIO_SOPORTE = ?"
+    );
+    $stmt->bind_param("sssiissi", $fechaSoporte, $horaInicio, $horaFin, $idUsuario, $idSoporte, $comentario, $evidenciasGuardar, $id);
+    $stmt->execute();
+}
 
-if ($stmt->execute()) {
+if (!$stmt->error) {
     echo json_encode(["success" => true]);
 } else {
     echo json_encode(["success" => false, "message" => $stmt->error]);

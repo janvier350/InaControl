@@ -52,7 +52,7 @@ $rol_usuario = $_SESSION["rol"];
 
 $conexion->set_charset("utf8mb4");
 // Consulta para obtener las citas
-$query = "SELECT
+$camposBase = "
             A.ID_CALENDARIO_SOPORTE,
             CONCAT(B.NOMBRES, ' ', B.APELLIDOS, ' ', B.RAZON_SOCIAL) AS CLIENTE,
             C.SOPORTE AS TIPO_SOPORTE,
@@ -64,13 +64,21 @@ $query = "SELECT
             A.ESTADO_SOPORTE,
             A.COMENTARIO,
             A.EVIDENCIAS,
-            CONCAT(D.NOMBRES, ' ', D.APELLIDOS) AS TECNICO
-          FROM COTI_CALENDARIO A 
-          INNER JOIN COTI_CLIENTE B ON A.ID_CLIENTE = B.ID_CLIENTE 
+            CONCAT(D.NOMBRES, ' ', D.APELLIDOS) AS TECNICO";
+$fromBase = "
+          FROM COTI_CALENDARIO A
+          INNER JOIN COTI_CLIENTE B ON A.ID_CLIENTE = B.ID_CLIENTE
           INNER JOIN COTI_TIPO_SOPORTE C ON A.ID_SOPORTE = C.ID_TIPO_SOPORTE
           INNER JOIN ADM_USUARIO D ON A.ID_USUARIO = D.IDADM_USUARIO";
 
-$resultado = $conexion->query($query);
+// La columna TIPO_INCIDENCIA puede no existir todavía (sql/COTI_CALENDARIO_TIPO_INCIDENCIA.sql no ejecutado).
+try {
+    $resultado = $conexion->query("SELECT $camposBase, A.TIPO_INCIDENCIA $fromBase");
+    $tipoIncidenciaDisponible = true;
+} catch (\mysqli_sql_exception $e) {
+    $resultado = $conexion->query("SELECT $camposBase $fromBase");
+    $tipoIncidenciaDisponible = false;
+}
 
 // Colores por estado: se usa la paleta activa del usuario (SCH_Paletas.php) si existe,
 // si no hay tabla todavía o el estado no está en la paleta, se cae a estos valores por defecto.
@@ -114,8 +122,10 @@ while ($row = $resultado->fetch_assoc()) {
 $end = !empty($row['HORA_FIN']) ? $row['FECHA_SOPORTE'] . 'T' . $row['HORA_FIN'] : null;
 
     $fueraHorario = esFueraHorario($row['FECHA_SOPORTE'], $row['HORA_INICIO'], $row['HORA_FIN']);
+    $tipoIncidencia = $tipoIncidenciaDisponible ? ($row['TIPO_INCIDENCIA'] ?: 'Planificado') : 'Planificado';
     $clases = ['customizable-event'];
     if ($fueraHorario) { $clases[] = 'fuera-horario'; }
+    if ($tipoIncidencia === 'Crítico') { $clases[] = 'incidencia-critica'; }
 
     $eventos[] = array(
         'id' => $row['ID_CALENDARIO_SOPORTE'],
@@ -142,7 +152,8 @@ $end = !empty($row['HORA_FIN']) ? $row['FECHA_SOPORTE'] . 'T' . $row['HORA_FIN']
             'fecha' => $row['FECHA_SOPORTE'],
             'horaInicio' => $row['HORA_INICIO'],
             'horaFin' => $row['HORA_FIN'],
-            'fueraHorario' => $fueraHorario
+            'fueraHorario' => $fueraHorario,
+            'tipoIncidencia' => $tipoIncidencia
         )
     );
 }
@@ -194,16 +205,35 @@ $end = !empty($row['HORA_FIN']) ? $row['FECHA_SOPORTE'] . 'T' . $row['HORA_FIN']
     box-shadow: inset 0 0 0 1px #4A148C33;
   }
 
+  .fc-event.incidencia-critica {
+    box-shadow: 0 0 0 2px #C62828;
+    animation: pulso-critico 1.6s infinite;
+    z-index: 2;
+  }
+  @keyframes pulso-critico {
+    0%, 100% { box-shadow: 0 0 0 2px #C62828; }
+    50%      { box-shadow: 0 0 0 5px rgba(198, 40, 40, 0.35); }
+  }
+
   .evento-chip { line-height: 1.25; padding: 1px 2px; }
   .evento-chip .evento-hora { font-size: 0.78em; white-space: nowrap; }
   .evento-chip .evento-titulo { font-size: 0.82em; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .evento-chip .evento-sub { font-size: 0.72em; font-weight: 400; opacity: 0.85; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .evento-chip .bi-moon-stars-fill { color: #4A148C; }
+  .evento-chip .badge-critico {
+    display: inline-block; background: #C62828; color: #fff; font-size: 0.68em; font-weight: 700;
+    padding: 1px 5px; border-radius: 4px; margin-bottom: 2px;
+  }
 
   .leyenda-fuera-horario {
     display: inline-flex; align-items: center; gap: 6px;
     padding: 4px 10px; border-radius: 4px; background: #f3e8ff;
     border-left: 5px solid #4A148C; font-size: 0.85em;
+  }
+  .leyenda-incidencia-critica {
+    display: inline-flex; align-items: center; gap: 6px;
+    padding: 4px 10px; border-radius: 4px; background: #fdecea;
+    border-left: 5px solid #C62828; font-size: 0.85em; color: #C62828;
   }
 
   .Publicado {
@@ -590,6 +620,7 @@ $end = !empty($row['HORA_FIN']) ? $row['FECHA_SOPORTE'] . 'T' . $row['HORA_FIN']
                  <!--<span class="Facturado">Facturado</span>-->
                  <!--<span class="Cobrado">Cobrado</span>-->
                  <span class="leyenda-fuera-horario"><i class="bi bi-moon-stars-fill"></i> Fuera de horario habitual (fin de semana / fuera de 8:30-17:00)</span>
+                 <span class="leyenda-incidencia-critica"><i class="bi bi-exclamation-triangle-fill"></i> Incidencia crítica (imprevisto que afecta otras actividades)</span>
 
                   <!--<span class="Aprobado">Aprobado</span>-->
                   <!--<span class="Atrasado">Atrasado</span>-->
@@ -685,12 +716,21 @@ $end = !empty($row['HORA_FIN']) ? $row['FECHA_SOPORTE'] . 'T' . $row['HORA_FIN']
                                 echo '<option value="'.$valores['ID_TIPO_SOPORTE'].'">'.$valores['SOPORTE'].'</option>';
                               }
                             ?>
-                        </select> 
+                        </select>
+                    </div>
+
+                    <div class="mb-3">
+                        <label class="form-label">Tipo de incidencia</label>
+                        <select class="form-select" name="tipoIncidencia" required>
+                            <option value="Planificado" selected>Planificado</option>
+                            <option value="Normal">Normal</option>
+                            <option value="Crítico">Crítico (imprevisto, afecta otras actividades)</option>
+                        </select>
                     </div>
 
                     <div class="mb-3">
                         <label class="form-label">Técnico</label>
-                        <select class="form-select" name="idUsuario" required>   
+                        <select class="form-select" name="idUsuario" required>
                             <option value="">Seleccione Técnico:</option>                                                         
                             <?php
                               $query = $conexion -> query ("SELECT * FROM ADM_USUARIO WHERE ESTADO = 'A'");
@@ -944,6 +984,16 @@ $end = !empty($row['HORA_FIN']) ? $row['FECHA_SOPORTE'] . 'T' . $row['HORA_FIN']
                                 </select>
                             </div>
                         </div>
+                        <div class="row">
+                            <div class="col-md-6 mb-3">
+                                <label class="form-label">Tipo de incidencia</label>
+                                <select class="form-select" id="editTipoIncidencia">
+                                    <option value="Planificado">Planificado</option>
+                                    <option value="Normal">Normal</option>
+                                    <option value="Crítico">Crítico (imprevisto)</option>
+                                </select>
+                            </div>
+                        </div>
                         <div class="mb-3">
                             <label class="form-label">Descripción</label>
                             <textarea class="form-control" id="editComentario" rows="4" maxlength="1000"></textarea>
@@ -1113,6 +1163,7 @@ function guardarEdicionCita() {
     const horaFin      = document.getElementById('editHoraFin').value;
     const idUsuario    = document.getElementById('editTecnico').value;
     const idSoporte    = document.getElementById('editTipoSoporte').value;
+    const tipoIncidencia = document.getElementById('editTipoIncidencia').value;
     const comentario   = document.getElementById('editComentario').value;
 
     if (!fechaSoporte || !horaInicio || !horaFin || !idUsuario || !idSoporte) {
@@ -1131,6 +1182,7 @@ function guardarEdicionCita() {
     formData.append('horaFin', horaFin);
     formData.append('idUsuario', idUsuario);
     formData.append('idSoporte', idSoporte);
+    formData.append('tipoIncidencia', tipoIncidencia);
     formData.append('comentario', comentario);
     formData.append('evidenciasEliminar', JSON.stringify(evidenciasEdicionEliminar));
 
@@ -1187,7 +1239,9 @@ document.addEventListener('DOMContentLoaded', function() {
                 return (s == null ? '' : String(s))
                     .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
             }
+            var esCritico = props.tipoIncidencia === 'Crítico';
             var html = '<div class="evento-chip' + (props.fueraHorario ? ' fuera-horario' : '') + '">';
+            if (esCritico) { html += '<div class="badge-critico"><i class="bi bi-exclamation-triangle-fill"></i> CRÍTICO</div>'; }
             html += '<div class="evento-hora">' + esc(arg.timeText) + (props.fueraHorario ? ' <i class="bi bi-moon-stars-fill"></i>' : '') + '</div>';
             html += '<div class="evento-titulo">' + esc(arg.event.title) + '</div>';
             if (props.consulta) { html += '<div class="evento-sub"><i class="bi bi-wrench-adjustable"></i> ' + esc(props.consulta) + '</div>'; }
@@ -1221,6 +1275,9 @@ document.addEventListener('DOMContentLoaded', function() {
             };
             const est    = info.event.extendedProps.cita || 'Pendiente';
             const badge  = `<span class="badge ${estadoColors[est] || 'bg-secondary'}">${est}</span>`;
+            const tipoInc = info.event.extendedProps.tipoIncidencia || 'Planificado';
+            const incidenciaColors = { 'Crítico': 'bg-danger', 'Normal': 'bg-secondary', 'Planificado': 'bg-primary' };
+            const badgeIncidencia = `<span class="badge ${incidenciaColors[tipoInc] || 'bg-secondary'}">${tipoInc === 'Crítico' ? '⚠️ ' : ''}${tipoInc}</span>`;
             const descHtml = nl2br(info.event.extendedProps.comentario);
             const evidencias = info.event.extendedProps.evidencias || [];
             const evidenciasHtml = evidencias.length ? `
@@ -1248,6 +1305,7 @@ document.addEventListener('DOMContentLoaded', function() {
                 <p><strong><i class="bi bi-tools"></i> Técnico:</strong> ${info.event.extendedProps.tecnico || '--'}</p>
                 <p><strong><i class="bi bi-wrench-adjustable"></i> Tipo Soporte:</strong> ${info.event.extendedProps.consulta || '--'}</p>
                 <p><strong><i class="bi bi-triangle-half"></i> Estado:</strong> ${badge}</p>
+                <p><strong><i class="bi bi-exclamation-triangle"></i> Tipo de incidencia:</strong> ${badgeIncidencia}</p>
                 ${descHtml !== 'Sin descripción' ? `
                 <div>
                     <strong><i class="bi bi-textarea-t"></i> Descripción:</strong>
@@ -1273,6 +1331,7 @@ document.addEventListener('DOMContentLoaded', function() {
             document.getElementById('editHoraFin').value      = (props.horaFin || '').substring(0, 5);
             document.getElementById('editTecnico').value      = props.idTecnico || '';
             document.getElementById('editTipoSoporte').value  = props.idSoporte || '';
+            document.getElementById('editTipoIncidencia').value = props.tipoIncidencia || 'Planificado';
             document.getElementById('editComentario').value   = (props.comentario || '').replace(/\\r\\n|\\n/g, '\n');
             cargarEvidenciasEdicion(props.evidencias || []);
 

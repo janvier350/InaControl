@@ -23,6 +23,10 @@ $idUsuario       = (int)($_POST['idUsuario']  ?? 0);
 $comentarioRaw   = $_POST['comentario'] ?? '';           // sin escapar → para el email
 $comentario      = $conexion->real_escape_string($comentarioRaw); // escapado → para SQL
 $timeFin         = $conexion->real_escape_string($_POST['timeFin'] ?? '');
+$tipoIncidencia  = $_POST['tipoIncidencia'] ?? 'Planificado';
+if (!in_array($tipoIncidencia, ['Normal', 'Planificado', 'Crítico'], true)) {
+    $tipoIncidencia = 'Planificado';
+}
 
 if (!$fechaSoporte || !$idCliente || !$timeIni || !$idSoporte || !$idUsuario) {
     echo "<script>alert('Datos incompletos. Complete todos los campos.'); history.back();</script>";
@@ -73,18 +77,34 @@ $stmt_valida->close();
 
 // Insertar el soporte
 $idUserSesion = $_SESSION['iduser'] ?? 0;
-$stmt_insert = $conexion->prepare(
-    "INSERT INTO COTI_CALENDARIO
-        (ID_CLIENTE, ID_SOPORTE, ID_USUARIO, IDUSUARIO,
-         FECHA_SOPORTE, HORA_INICIO, HORA_FIN, ESTADO_SOPORTE, COMENTARIO, ESTADO)
-     VALUES (?, ?, ?, ?, ?, ?, ?, 'Pendiente', ?, 'A')"
-);
-$stmt_insert->bind_param("iiiissss",
-    $idCliente, $idSoporte, $idUsuario, $idUserSesion,
-    $fechaSoporte, $timeIni, $timeFin, $comentarioRaw
-);
+try {
+    $stmt_insert = $conexion->prepare(
+        "INSERT INTO COTI_CALENDARIO
+            (ID_CLIENTE, ID_SOPORTE, ID_USUARIO, IDUSUARIO,
+             FECHA_SOPORTE, HORA_INICIO, HORA_FIN, ESTADO_SOPORTE, TIPO_INCIDENCIA, COMENTARIO, ESTADO)
+         VALUES (?, ?, ?, ?, ?, ?, ?, 'Pendiente', ?, ?, 'A')"
+    );
+    $stmt_insert->bind_param("iiiisssss",
+        $idCliente, $idSoporte, $idUsuario, $idUserSesion,
+        $fechaSoporte, $timeIni, $timeFin, $tipoIncidencia, $comentarioRaw
+    );
+    $stmt_insert->execute();
+} catch (\mysqli_sql_exception $e) {
+    // Columna TIPO_INCIDENCIA no creada todavía (falta ejecutar sql/COTI_CALENDARIO_TIPO_INCIDENCIA.sql)
+    $stmt_insert = $conexion->prepare(
+        "INSERT INTO COTI_CALENDARIO
+            (ID_CLIENTE, ID_SOPORTE, ID_USUARIO, IDUSUARIO,
+             FECHA_SOPORTE, HORA_INICIO, HORA_FIN, ESTADO_SOPORTE, COMENTARIO, ESTADO)
+         VALUES (?, ?, ?, ?, ?, ?, ?, 'Pendiente', ?, 'A')"
+    );
+    $stmt_insert->bind_param("iiiissss",
+        $idCliente, $idSoporte, $idUsuario, $idUserSesion,
+        $fechaSoporte, $timeIni, $timeFin, $comentarioRaw
+    );
+    $stmt_insert->execute();
+}
 
-if (!$stmt_insert->execute()) {
+if ($stmt_insert->error) {
     echo "<script>alert('Error al registrar: " . addslashes($stmt_insert->error) . "'); history.back();</script>";
     $stmt_insert->close();
     exit;
