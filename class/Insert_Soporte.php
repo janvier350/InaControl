@@ -1,6 +1,7 @@
 <?php
 require_once("funciones.php");
 require_once("conexionBD.php");
+require_once("auditoria.php");
 $conexion = conectarse();
 session_start();
 
@@ -111,8 +112,14 @@ if ($stmt_insert->error) {
 }
 $stmt_insert->close();
 
-// Procesar imágenes de evidencia (opcional)
 $idCalendario = $conexion->insert_id;
+registrarAuditoria(
+    $conexion, 'Soporte-Agenda', 'CREÓ',
+    "Cita {$fechaSoporte} {$timeIni}-{$timeFin} - Técnico: {$nombreTecnico} - {$tipoSoporteTexto}",
+    'COTI_CALENDARIO', $idCalendario
+);
+
+// Procesar imágenes de evidencia (opcional)
 $rutasEvidencias = [];
 if (!empty($_FILES['evidencias']) && is_array($_FILES['evidencias']['name'])) {
     $extensionesPermitidas = ['jpg', 'jpeg', 'png', 'gif', 'webp', 'pdf', 'xls', 'xlsx'];

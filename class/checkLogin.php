@@ -1,6 +1,7 @@
 <?php
 require_once("funciones.php");
 require_once("conexionBD.php");
+require_once("auditoria.php");
 $conexion = conectarse();
 ?>
 <?php
@@ -11,11 +12,14 @@ if ($conexion->connect_error) {
 $username = $_POST['user'];
 $password = $_POST['password'];
 
-$sql = "SELECT a.IDADM_USUARIO, a.NOMBRES, a.APELLIDOS,a.USUARIO, a.CONTRASENA, b.IDADM_ROL, b.CARGO
+$stmt = $conexion->prepare(
+    "SELECT a.IDADM_USUARIO, a.NOMBRES, a.APELLIDOS,a.USUARIO, a.CONTRASENA, b.IDADM_ROL, b.CARGO
     FROM ADM_USUARIO a INNER JOIN ADM_ROL b ON a.IDADM_ROL = b.IDADM_ROL
-    WHERE USUARIO = '$username' AND a.ESTADO = 'A'";
-
-$result = $conexion->query($sql);
+    WHERE USUARIO = ? AND a.ESTADO = 'A'"
+);
+$stmt->bind_param("s", $username);
+$stmt->execute();
+$result = $stmt->get_result();
 
 
 if ($result->num_rows > 0) {
@@ -30,6 +34,8 @@ if ($result->num_rows > 0) {
     $_SESSION['rol'] = $row['CARGO'];
     $_SESSION['start'] = time();
     $_SESSION['expire'] = $_SESSION['start'] + (60 * 60);
+
+    registrarAuditoria($conexion, 'Sesion', 'INGRESÓ', 'Inició sesión');
 
     echo "<Script language='JavaScript'>";
     $destino = $row['CARGO'] === 'CONTRALOR' ? '../CONT_Estadisticas.php' : '../SCH_Calendar_SOP.php';
