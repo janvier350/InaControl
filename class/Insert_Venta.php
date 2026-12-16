@@ -1,6 +1,7 @@
 <?php
 require_once("funciones.php");
 require_once("conexionBD.php");
+require_once("auditoria.php");
 $conexion = conectarse();
 session_start();
 
@@ -39,6 +40,11 @@ $stmt = mysqli_prepare($conexion, "INSERT INTO CONT_VENTA (FECHA, ID_PRODUCTO, C
 mysqli_stmt_bind_param($stmt, "sisssdddddds", $fecha, $idProducto, $cliente, $facturaNo, $tipo, $qq, $precio, $total, $porcRetencion, $valorRetencion, $totalACobrar, $observacion);
 
 if (mysqli_stmt_execute($stmt)) {
+    registrarAuditoria(
+        $conexion, 'Ventas', 'CREÓ',
+        "Venta {$fecha} - {$cliente} (\${$total})",
+        'CONT_VENTA', $conexion->insert_id
+    );
     header("Location: ../CONT_Ventas.php?success=1");
 } else {
     header("Location: ../CONT_Ventas.php?error=" . urlencode(mysqli_error($conexion)));

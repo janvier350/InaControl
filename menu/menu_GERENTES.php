@@ -246,7 +246,13 @@
                         Accesos y Vencimientos
                     </a>
                 </li>
-                
+                <li>
+                    <a href="AUDIT_Bitacora.php">
+                        <i class="metismenu-icon pe-7s-note2"></i>
+                        Bitácora de Auditoría
+                    </a>
+                </li>
+
             </ul>
         </div>
     </div>  

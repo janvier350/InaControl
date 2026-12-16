@@ -1,6 +1,7 @@
 <?php
 require_once("funciones.php");
 require_once("conexionBD.php");
+require_once("auditoria.php");
 $conexion = conectarse();
 session_start();
 
@@ -110,6 +111,11 @@ try {
 }
 
 if (!$stmt->error) {
+    registrarAuditoria(
+        $conexion, 'Soporte-Agenda', 'EDITÓ',
+        "Cita {$fechaSoporte} {$horaInicio}-{$horaFin} (#{$id})",
+        'COTI_CALENDARIO', $id
+    );
     echo json_encode(["success" => true]);
 } else {
     echo json_encode(["success" => false, "message" => $stmt->error]);

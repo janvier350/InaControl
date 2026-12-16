@@ -1,6 +1,7 @@
 <?php
 require_once("funciones.php");
 require_once("conexionBD.php");
+require_once("auditoria.php");
 $conexion = conectarse();
 session_start();
 
@@ -36,6 +37,11 @@ mysqli_stmt_bind_param($stmt, "ssssddddddsi",
     $porcRetencion, $valorRetencion, $totalACobrar, $observacion, $idVenta);
 
 if (mysqli_stmt_execute($stmt)) {
+    registrarAuditoria(
+        $conexion, 'Ventas', 'EDITÓ',
+        "Venta {$fecha} - {$cliente} (\${$total})",
+        'CONT_VENTA', $idVenta
+    );
     header("Location: {$destino}success=1");
 } else {
     header("Location: {$destino}error=" . urlencode(mysqli_error($conexion)));

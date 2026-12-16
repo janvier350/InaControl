@@ -3,6 +3,7 @@ ob_start();
 session_start();
 require_once("funciones.php");
 require_once("conexionBD.php");
+require_once("auditoria.php");
 $conexion = conectarse();
 
 $id     = isset($_POST['id'])     ? (int)$_POST['id']                              : null;
@@ -27,6 +28,15 @@ $stmt = $conexion->prepare("UPDATE COTI_CALENDARIO SET ESTADO_SOPORTE = ? WHERE 
 $stmt->bind_param("si", $estado, $id);
 
 if ($stmt->execute()) {
+    $accionBitacora = match (true) {
+        in_array($estado, ['Atendida', 'Atendido'], true)   => 'ATENDIÓ',
+        in_array($estado, ['Cancelada', 'Cancelado'], true) => 'CANCELÓ',
+        default                                              => 'CAMBIÓ ESTADO',
+    };
+    registrarAuditoria(
+        $conexion, 'Soporte-Agenda', $accionBitacora,
+        "Cita #{$id} → {$estado}", 'COTI_CALENDARIO', $id
+    );
     header("Location: ../SCH_Calendar_SOP.php?success=1");
 } else {
     header("Location: ../SCH_Calendar_SOP.php?error=" . urlencode($stmt->error));
