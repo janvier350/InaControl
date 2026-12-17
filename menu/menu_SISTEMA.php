@@ -95,6 +95,43 @@
                         Editar calendario
                     </a>
                 </li>
+                <li class="app-sidebar__heading">Contralor</li>
+                <li>
+                    <a href="CONT_Ventas.php">
+                        <i class="metismenu-icon pe-7s-cash"></i>
+                        Ventas
+                    </a>
+                </li>
+                <li>
+                    <a href="CONT_Productos.php">
+                        <i class="metismenu-icon pe-7s-box1"></i>
+                        Catálogo de Productos
+                    </a>
+                </li>
+                <li>
+                    <a href="CONT_Clientes.php">
+                        <i class="metismenu-icon pe-7s-id"></i>
+                        Clientes
+                    </a>
+                </li>
+                <li>
+                    <a href="CONT_Compras.php">
+                        <i class="metismenu-icon pe-7s-car"></i>
+                        Compras
+                    </a>
+                </li>
+                <li>
+                    <a href="CONT_Bascula.php">
+                        <i class="metismenu-icon pe-7s-note2"></i>
+                        Báscula
+                    </a>
+                </li>
+                <li>
+                    <a href="CONT_Estadisticas.php">
+                        <i class="metismenu-icon pe-7s-graph3"></i>
+                        Estadísticas
+                    </a>
+                </li>
                 <li class="app-sidebar__heading">CCTV</li>
                 <li>
                     <a href="CCTV_Dashboard.php">
