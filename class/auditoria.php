@@ -90,7 +90,7 @@ function registrarAuditoria($conexion, $modulo, $accion, $detalle, $entidad = nu
              VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
         );
         $stmt->bind_param(
-            "isssssisss",
+            "isssssissss",
             $idUsuario, $usuario, $rol, $modulo, $accion, $entidad, $entidadId, $detalle, $ip, $dispositivo, $ubicacion
         );
         $stmt->execute();
