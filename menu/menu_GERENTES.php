@@ -252,6 +252,13 @@
                         Bitácora de Auditoría
                     </a>
                 </li>
+                <li class="app-sidebar__heading">Sesión</li>
+                <li>
+                    <a href="salir.php">
+                        <i class="metismenu-icon pe-7s-close-circle"></i>
+                        Cerrar Sesión
+                    </a>
+                </li>
 
             </ul>
         </div>
