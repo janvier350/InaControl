@@ -83,15 +83,16 @@ function registrarAuditoria($conexion, $modulo, $accion, $detalle, $entidad = nu
         $ip        = obtenerIpCliente();
         $dispositivo = detectarDispositivo($_SERVER['HTTP_USER_AGENT'] ?? '')['texto'];
         $ubicacion   = obtenerUbicacion($ip);
+        $fechaHora   = (new \DateTime('now', new \DateTimeZone('America/Guayaquil')))->format('Y-m-d H:i:s');
 
         $stmt = $conexion->prepare(
             "INSERT INTO AUDIT_LOG
-                (ID_USUARIO, USUARIO, ROL, MODULO, ACCION, ENTIDAD, ENTIDAD_ID, DETALLE, IP, DISPOSITIVO, UBICACION)
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
+                (FECHA_HORA, ID_USUARIO, USUARIO, ROL, MODULO, ACCION, ENTIDAD, ENTIDAD_ID, DETALLE, IP, DISPOSITIVO, UBICACION)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
         );
         $stmt->bind_param(
-            "isssssissss",
-            $idUsuario, $usuario, $rol, $modulo, $accion, $entidad, $entidadId, $detalle, $ip, $dispositivo, $ubicacion
+            "sisssssissss",
+            $fechaHora, $idUsuario, $usuario, $rol, $modulo, $accion, $entidad, $entidadId, $detalle, $ip, $dispositivo, $ubicacion
         );
         $stmt->execute();
         $stmt->close();
