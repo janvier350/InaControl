@@ -1,6 +1,7 @@
 <?php
 require_once("funciones.php");
 require_once("conexionBD.php");
+require_once("auditoria.php");
 $conexion = conectarse();
 session_start();
 
@@ -38,6 +39,11 @@ $sql = "UPDATE CONT_BASCULA_SECUENCIA SET
         WHERE ID_SECUENCIA = $idSecuencia";
 
 if ($conexion->query($sql) === TRUE) {
+    registrarAuditoria(
+        $conexion, 'Contralor', 'EDITÓ',
+        "Secuencia #{$idSecuencia} → {$estado}" . ($proveedorCliente !== '' ? " - {$proveedorCliente}" : ''),
+        'CONT_BASCULA_SECUENCIA', $idSecuencia
+    );
     header("Location: ../CONT_Bascula.php?success=1");
 } else {
     header("Location: ../CONT_Bascula.php?error=" . urlencode($conexion->error));

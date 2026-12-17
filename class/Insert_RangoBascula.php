@@ -1,6 +1,7 @@
 <?php
 require_once("funciones.php");
 require_once("conexionBD.php");
+require_once("auditoria.php");
 $conexion = conectarse();
 session_start();
 
@@ -33,6 +34,11 @@ try {
     }
 
     $conexion->commit();
+    registrarAuditoria(
+        $conexion, 'Contralor', 'CREÓ',
+        "Rango de báscula {$desde}-{$hasta} (" . ($hasta - $desde + 1) . " secuencias)",
+        'CONT_BASCULA_RANGO', $idRango
+    );
     header("Location: ../CONT_Bascula.php?success=1");
 } catch (mysqli_sql_exception $e) {
     $conexion->rollback();
