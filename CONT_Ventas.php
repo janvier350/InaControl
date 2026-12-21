@@ -446,9 +446,10 @@ while ($c = mysqli_fetch_assoc($qCli)) {
                                 <option value="SIN_FACTURA">Sin factura</option>
                             </select>
                         </div>
-                        <div class="col-md-3 mb-3">
+                        <div class="col-md-3 mb-3 position-relative">
                             <label class="form-label">Cliente</label>
-                            <input type="text" class="form-control" name="cliente" id="editVentaCliente">
+                            <input type="text" class="form-control" name="cliente" id="editVentaCliente" autocomplete="off">
+                            <div id="editListaClientesVenta" class="list-group shadow-sm" style="display:none; position:absolute; z-index:1060; width:100%; max-height:220px; overflow-y:auto;"></div>
                         </div>
                         <div class="col-md-3 mb-3">
                             <label class="form-label">N° Factura</label>
@@ -602,6 +603,38 @@ var clientesVenta = <?php echo json_encode($clientesJs, JSON_HEX_APOS | JSON_HEX
             new bootstrap.Modal(document.getElementById('modalNuevoClienteVenta')).show();
             return;
         }
+        var btn = e.target.closest('[data-value]');
+        if (!btn) return;
+        input.value = btn.dataset.value;
+        lista.style.display = 'none';
+    });
+    document.addEventListener('click', function(e) {
+        if (e.target !== input && !lista.contains(e.target)) { lista.style.display = 'none'; }
+    });
+})();
+
+(function() {
+    var input = document.getElementById('editVentaCliente');
+    var lista = document.getElementById('editListaClientesVenta');
+
+    function renderResultados(texto) {
+        var t = texto.trim().toLowerCase();
+        var resultados = !t ? clientesVenta.slice(0, 20)
+            : clientesVenta.filter(function(c) { return c.toLowerCase().indexOf(t) !== -1; }).slice(0, 20);
+
+        if (!resultados.length) {
+            lista.innerHTML = '<div class="list-group-item text-muted small">Sin resultados.</div>';
+        } else {
+            lista.innerHTML = resultados.map(function(c) {
+                return '<button type="button" class="list-group-item list-group-item-action" data-value="' + c + '">' + c + '</button>';
+            }).join('');
+        }
+        lista.style.display = 'block';
+    }
+
+    input.addEventListener('focus', function() { input.select(); renderResultados(''); });
+    input.addEventListener('input', function() { renderResultados(input.value); });
+    lista.addEventListener('click', function(e) {
         var btn = e.target.closest('[data-value]');
         if (!btn) return;
         input.value = btn.dataset.value;
