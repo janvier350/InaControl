@@ -15,7 +15,7 @@ $precio         = isset($_POST['precio']) ? (float)$_POST['precio'] : 0;
 $porcRetencion  = isset($_POST['porcRetencion']) ? (float)$_POST['porcRetencion'] : 0;
 $observacion    = mysqli_real_escape_string($conexion, trim($_POST['observacion'] ?? ''));
 
-if (!$fecha || !$idProducto || $qq <= 0 || $precio <= 0) {
+if (!$fecha || !$idProducto || $qq <= 0 || $precio < 0) {
     header("Location: ../CONT_Ventas.php?error=" . urlencode("Datos incompletos."));
     exit();
 }

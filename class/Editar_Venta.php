@@ -18,7 +18,7 @@ $observacion = mysqli_real_escape_string($conexion, trim($_POST['observacion'] ?
 $redirectQuery = trim($_POST['redirectQuery'] ?? '', '?&');
 $destino = "../CONT_Ventas.php" . ($redirectQuery !== '' ? "?$redirectQuery&" : "?");
 
-if (!$idVenta || !$fecha || $qq <= 0 || $precio <= 0) {
+if (!$idVenta || !$fecha || $qq <= 0 || $precio < 0) {
     header("Location: {$destino}error=" . urlencode("Datos de venta incompletos."));
     exit();
 }
