@@ -98,6 +98,12 @@ while ($c = mysqli_fetch_assoc($qCli)) {
                     <div class="tab-pane fade <?php echo $verListado ? '' : 'show active'; ?>" id="tab-registrar">
                         <div class="main-card mb-3 card">
                             <div class="card-body">
+                                <div class="mb-3 position-relative">
+                                    <label class="form-label">Duplicar venta existente <span class="text-muted small">(opcional, busca por N° de factura)</span></label>
+                                    <input type="text" class="form-control" id="buscarDuplicarVenta" placeholder="Escriba el N° de factura..." autocomplete="off">
+                                    <div id="listaDuplicarVenta" class="list-group shadow-sm" style="display:none; position:absolute; z-index:1060; width:100%; max-height:260px; overflow-y:auto;"></div>
+                                    <div class="form-text">Selecciona un resultado para copiar sus datos aquí; puedes cambiar el producto, la cantidad o el precio antes de registrar.</div>
+                                </div>
                                 <form method="POST" action="class/Insert_Venta.php" onsubmit="return validarVenta();">
                                     <div class="row">
                                         <div class="col-md-3 mb-3">
@@ -192,7 +198,7 @@ while ($c = mysqli_fetch_assoc($qCli)) {
                                 if ($tipoFiltro) { $sqlV .= " AND V.TIPO = ?"; $types .= "s"; $params[] = $tipoFiltro; }
                                 if ($clienteFiltro !== '') { $sqlV .= " AND V.CLIENTE LIKE ?"; $types .= "s"; $params[] = "%$clienteFiltro%"; }
                                 if ($facturaFiltro !== '') { $sqlV .= " AND V.FACTURA_NO LIKE ?"; $types .= "s"; $params[] = "%$facturaFiltro%"; }
-                                $sqlV .= " ORDER BY V.FECHA DESC";
+                                $sqlV .= " ORDER BY V.FECHA DESC, CAST(V.FACTURA_NO AS UNSIGNED) ASC, V.ID_VENTA ASC";
 
                                 $stmtV = mysqli_prepare($conexion, $sqlV);
                                 mysqli_stmt_bind_param($stmtV, $types, ...$params);
@@ -626,7 +632,7 @@ var clientesVenta = <?php echo json_encode($clientesJs, JSON_HEX_APOS | JSON_HEX
         lista.style.display = 'block';
     }
 
-    input.addEventListener('focus', function() { renderResultados(input.value); });
+    input.addEventListener('focus', function() { input.select(); renderResultados(''); });
     input.addEventListener('input', function() {
         hidden.value = '';
         renderResultados(input.value);
@@ -651,6 +657,55 @@ var clientesVenta = <?php echo json_encode($clientesJs, JSON_HEX_APOS | JSON_HEX
     <?php if (!empty($_GET['clienteNuevo'])): ?>
     document.getElementById('buscarClienteVenta').value = <?php echo json_encode($_GET['clienteNuevo']); ?>;
     <?php endif; ?>
+})();
+
+(function() {
+    var input = document.getElementById('buscarDuplicarVenta');
+    var lista = document.getElementById('listaDuplicarVenta');
+    var timer = null;
+
+    function buscar(texto) {
+        var t = texto.trim();
+        if (!t) { lista.style.display = 'none'; return; }
+        fetch('class/buscar_venta_duplicar.php?factura=' + encodeURIComponent(t))
+            .then(function(r) { return r.json(); })
+            .then(function(filas) {
+                if (!filas.length) {
+                    lista.innerHTML = '<div class="list-group-item text-muted small">Sin resultados.</div>';
+                } else {
+                    lista.innerHTML = filas.map(function(f, i) {
+                        var etiqueta = 'Factura ' + (f.FACTURA_NO || '-') + ' · ' + f.FECHA + ' · ' + (f.CLIENTE || 'Sin cliente') +
+                            ' · ' + (f.PRODUCTO_CODIGO ? (f.PRODUCTO_CODIGO + ' - ' + f.PRODUCTO_NOMBRE) : f.PRODUCTO_NOMBRE) +
+                            ' · QQ ' + f.QQ + ' · $' + f.PRECIO;
+                        return '<button type="button" class="list-group-item list-group-item-action small" data-idx="' + i + '">' + etiqueta + '</button>';
+                    }).join('');
+                    lista.dataset.filas = JSON.stringify(filas);
+                }
+                lista.style.display = 'block';
+            });
+    }
+
+    input.addEventListener('input', function() {
+        clearTimeout(timer);
+        var texto = input.value;
+        timer = setTimeout(function() { buscar(texto); }, 300);
+    });
+    input.addEventListener('focus', function() { if (input.value.trim()) { buscar(input.value); } });
+
+    lista.addEventListener('click', function(e) {
+        var btn = e.target.closest('[data-idx]');
+        if (!btn) return;
+        var filas = JSON.parse(lista.dataset.filas || '[]');
+        var f = filas[parseInt(btn.dataset.idx, 10)];
+        if (!f) return;
+        lista.style.display = 'none';
+        input.value = '';
+        duplicarVenta(f);
+    });
+
+    document.addEventListener('click', function(e) {
+        if (e.target !== input && !lista.contains(e.target)) { lista.style.display = 'none'; }
+    });
 })();
 
 function calcularTotalVenta() {
