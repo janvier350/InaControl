@@ -106,7 +106,7 @@ while ($c = mysqli_fetch_assoc($qCli)) {
                                         </div>
                                         <div class="col-md-3 mb-3">
                                             <label class="form-label">Tipo de venta</label>
-                                            <select class="form-select" name="tipo" required>
+                                            <select class="form-select" name="tipo" id="ventaTipo" required>
                                                 <option value="CON_FACTURA">Con factura</option>
                                                 <option value="SIN_FACTURA">Sin factura</option>
                                             </select>
@@ -118,7 +118,7 @@ while ($c = mysqli_fetch_assoc($qCli)) {
                                         </div>
                                         <div class="col-md-3 mb-3">
                                             <label class="form-label">N° Factura <span class="text-muted small">(solo secuencial)</span></label>
-                                            <input type="text" class="form-control" name="facturaNo" placeholder="Ej. 001234">
+                                            <input type="text" class="form-control" name="facturaNo" id="ventaFacturaNo" placeholder="Ej. 001234">
                                         </div>
                                     </div>
                                     <div class="row position-relative">
@@ -141,12 +141,9 @@ while ($c = mysqli_fetch_assoc($qCli)) {
                                             <input type="text" class="form-control" id="ventaTotalDisplay" readonly>
                                         </div>
                                     </div>
+                                    <input type="hidden" name="porcRetencion" value="0">
                                     <div class="mb-3">
-                                        <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-toggle="modal" data-bs-target="#modalRetencion" onclick="abrirModalRetencion()">
-                                            <i class="bi bi-receipt-cutoff"></i> Calcular Retención
-                                        </button>
-                                        <span id="retencionResumen" class="small text-muted ms-2">1.75% de retención aplicada (predeterminado)</span>
-                                        <input type="hidden" name="porcRetencion" id="ventaPorcRetencion" value="0.0175">
+                                        <span class="small text-muted"><i class="bi bi-info-circle"></i> Esta venta se registra sin retención. Se agrega después, editando el registro desde el Listado.</span>
                                     </div>
                                     <div class="mb-3">
                                         <label class="form-label">Observación</label>
@@ -358,6 +355,19 @@ while ($c = mysqli_fetch_assoc($qCli)) {
                                                         ], JSON_HEX_APOS | JSON_HEX_QUOT); ?>)'>
                                                         <i class="bi bi-pencil"></i>
                                                     </button>
+                                                    <button type="button" class="btn btn-sm btn-outline-secondary" title="Duplicar como nueva venta"
+                                                        onclick='duplicarVenta(<?php echo json_encode([
+                                                            "FECHA" => $v["FECHA"],
+                                                            "CLIENTE" => $v["CLIENTE"],
+                                                            "FACTURA_NO" => $v["FACTURA_NO"],
+                                                            "TIPO" => $v["TIPO"],
+                                                            "ID_PRODUCTO" => $v["ID_PRODUCTO"],
+                                                            "PRODUCTO_NOMBRE" => $v["PRODUCTO_NOMBRE"],
+                                                            "QQ" => $v["QQ"],
+                                                            "PRECIO" => $v["PRECIO"],
+                                                        ], JSON_HEX_APOS | JSON_HEX_QUOT); ?>)'>
+                                                        <i class="bi bi-files"></i>
+                                                    </button>
                                                     <form method="POST" action="class/Anular_Venta.php" class="d-inline" onsubmit="return confirm('¿Anular esta venta? Dejará de contar en los totales, pero no se borra del historial.');">
                                                         <input type="hidden" name="idVenta" value="<?php echo $v['ID_VENTA']; ?>">
                                                         <input type="hidden" name="redirectQuery" value="<?php echo htmlspecialchars(http_build_query($_GET)); ?>">
@@ -372,40 +382,6 @@ while ($c = mysqli_fetch_assoc($qCli)) {
                             </div>
                         </div>
                     </div>
-                </div>
-            </div>
-        </div>
-    </div>
-</div>
-
-<!-- Modal Retención -->
-<div class="modal fade" id="modalRetencion" tabindex="-1" aria-hidden="true">
-    <div class="modal-dialog">
-        <div class="modal-content">
-            <div class="modal-header"><h5 class="modal-title">Calcular Retención</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
-            <div class="modal-body">
-                <div class="mb-2">
-                    <label class="form-label">Base (Total de la venta)</label>
-                    <input type="text" class="form-control" id="retBase" readonly>
-                </div>
-                <div class="mb-2">
-                    <label class="form-label">% Retención</label>
-                    <select class="form-select" id="retPorcentaje" onchange="calcularRetencion()">
-                        <option value="0">0% (Nota de Venta)</option>
-                        <option value="0.01">1%</option>
-                        <option value="0.0175" selected>1.75%</option>
-                    </select>
-                </div>
-                <div class="mb-2">
-                    <label class="form-label">Valor Retención</label>
-                    <input type="text" class="form-control" id="retValor" readonly>
-                </div>
-                <div class="mb-2">
-                    <label class="form-label">Valor a Cobrar</label>
-                    <input type="text" class="form-control" id="retACobrar" readonly>
-                </div>
-                <div class="text-end">
-                    <button type="button" class="btn btn-primary" data-bs-dismiss="modal" onclick="aplicarRetencion()">Aplicar</button>
                 </div>
             </div>
         </div>
@@ -483,6 +459,7 @@ while ($c = mysqli_fetch_assoc($qCli)) {
                                 <option value="0">0% (Nota de Venta)</option>
                                 <option value="0.01">1%</option>
                                 <option value="0.0175">1.75%</option>
+                                <option value="0.02">2%</option>
                             </select>
                         </div>
                         <div class="col-md-3 mb-3">
@@ -661,30 +638,20 @@ function calcularTotalVenta() {
     document.getElementById('ventaTotalDisplay').value = '$' + (qq * precio).toFixed(2);
 }
 
-function abrirModalRetencion() {
-    var qq = parseFloat(document.getElementById('ventaQQ').value) || 0;
-    var precio = parseFloat(document.getElementById('ventaPrecio').value) || 0;
-    var base = qq * precio;
-    document.getElementById('retBase').value = '$' + base.toFixed(2);
-    document.getElementById('retPorcentaje').value = document.getElementById('ventaPorcRetencion').value || '0';
-    calcularRetencion();
-}
+function duplicarVenta(v) {
+    var tabRegistrar = document.querySelector('a[href="#tab-registrar"]');
+    new bootstrap.Tab(tabRegistrar).show();
 
-function calcularRetencion() {
-    var qq = parseFloat(document.getElementById('ventaQQ').value) || 0;
-    var precio = parseFloat(document.getElementById('ventaPrecio').value) || 0;
-    var base = qq * precio;
-    var porc = parseFloat(document.getElementById('retPorcentaje').value) || 0;
-    var valorRet = base * porc;
-    document.getElementById('retValor').value = '$' + valorRet.toFixed(2);
-    document.getElementById('retACobrar').value = '$' + (base - valorRet).toFixed(2);
-}
-
-function aplicarRetencion() {
-    var porc = document.getElementById('retPorcentaje').value;
-    document.getElementById('ventaPorcRetencion').value = porc;
-    var texto = porc == 0 ? 'Sin retención' : (parseFloat(porc) * 100).toFixed(2) + '% de retención aplicada (' + document.getElementById('retValor').value + ')';
-    document.getElementById('retencionResumen').textContent = texto + ' — Valor a cobrar: ' + document.getElementById('retACobrar').value;
+    document.getElementById('ventaFecha').value = v.FECHA;
+    document.getElementById('ventaTipo').value = v.TIPO;
+    document.getElementById('buscarClienteVenta').value = v.CLIENTE || '';
+    document.getElementById('ventaFacturaNo').value = v.FACTURA_NO || '';
+    document.getElementById('buscarProductoVenta').value = v.PRODUCTO_NOMBRE;
+    document.getElementById('ventaIdProducto').value = v.ID_PRODUCTO;
+    document.getElementById('ventaQQ').value = v.QQ;
+    document.getElementById('ventaPrecio').value = v.PRECIO;
+    calcularTotalVenta();
+    window.scrollTo({top: 0, behavior: 'smooth'});
 }
 
 function validarVenta() {
