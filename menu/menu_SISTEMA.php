@@ -103,6 +103,12 @@
                     </a>
                 </li>
                 <li>
+                    <a href="CONT_ReporteDiarioVentas.php">
+                        <i class="metismenu-icon pe-7s-note2"></i>
+                        Reporte Diario de Ventas
+                    </a>
+                </li>
+                <li>
                     <a href="CONT_Productos.php">
                         <i class="metismenu-icon pe-7s-box1"></i>
                         Catálogo de Productos
