@@ -50,6 +50,12 @@
                     </a>
                 </li>
                 <li>
+                    <a href="CONT_ReporteDiarioVentas.php" class="<?php echo $paginaActual === 'CONT_ReporteDiarioVentas.php' ? 'mm-active' : ''; ?>">
+                        <i class="metismenu-icon pe-7s-note2"></i>
+                        Reporte Diario de Ventas
+                    </a>
+                </li>
+                <li>
                     <a href="CONT_Productos.php" class="<?php echo $paginaActual === 'CONT_Productos.php' ? 'mm-active' : ''; ?>">
                         <i class="metismenu-icon pe-7s-box1"></i>
                         Catálogo de Productos
