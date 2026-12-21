@@ -21,9 +21,9 @@ if(!isset($_SESSION["rol"])){
 $rol_usuario = $_SESSION["rol"];
 
 $productosJs = [];
-$qProd = $conexion->query("SELECT ID_PRODUCTO, CODIGO, NOMBRE FROM CONT_PRODUCTO WHERE ESTADO = 'A' ORDER BY NOMBRE");
+$qProd = $conexion->query("SELECT ID_PRODUCTO, CODIGO, NOMBRE FROM CONT_PRODUCTO WHERE ESTADO = 'A' ORDER BY CODIGO");
 while ($p = mysqli_fetch_assoc($qProd)) {
-    $label = $p['CODIGO'] ? $p['NOMBRE'] . ' (' . $p['CODIGO'] . ')' : $p['NOMBRE'];
+    $label = $p['CODIGO'] ? $p['CODIGO'] . ' - ' . $p['NOMBRE'] : $p['NOMBRE'];
     $productosJs[] = ['value' => $p['ID_PRODUCTO'], 'label' => $label];
 }
 
@@ -122,15 +122,24 @@ while ($c = mysqli_fetch_assoc($qCli)) {
                                         </div>
                                     </div>
                                     <div class="row position-relative">
-                                        <div class="col-md-6 mb-3 position-relative">
+                                        <div class="col-md-4 mb-3 position-relative">
                                             <label class="form-label">Producto</label>
                                             <input type="text" class="form-control" id="buscarProductoVenta" placeholder="Escriba para buscar..." autocomplete="off" required>
                                             <input type="hidden" name="idProducto" id="ventaIdProducto">
                                             <div id="listaProductosVenta" class="list-group shadow-sm" style="display:none; position:absolute; z-index:1060; width:100%; max-height:220px; overflow-y:auto;"></div>
                                         </div>
                                         <div class="col-md-2 mb-3">
-                                            <label class="form-label">QQ</label>
+                                            <label class="form-label">Presentación</label>
+                                            <select class="form-select" name="presentacion" id="ventaPresentacion" onchange="calcularTotalVenta()">
+                                                <option value="1" selected>Quintal (QQ)</option>
+                                                <option value="0.25">Arroba</option>
+                                                <option value="0.10">Funda 10 lb</option>
+                                            </select>
+                                        </div>
+                                        <div class="col-md-2 mb-3">
+                                            <label class="form-label">Cantidad</label>
                                             <input type="number" step="0.01" class="form-control" name="qq" id="ventaQQ" oninput="calcularTotalVenta()" required>
+                                            <span class="small text-muted" id="ventaEquivalenciaQQ"></span>
                                         </div>
                                         <div class="col-md-2 mb-3">
                                             <label class="form-label">Precio</label>
@@ -363,6 +372,7 @@ while ($c = mysqli_fetch_assoc($qCli)) {
                                                             "TIPO" => $v["TIPO"],
                                                             "ID_PRODUCTO" => $v["ID_PRODUCTO"],
                                                             "PRODUCTO_NOMBRE" => $v["PRODUCTO_NOMBRE"],
+                                                            "PRODUCTO_CODIGO" => $v["PRODUCTO_CODIGO"],
                                                             "QQ" => $v["QQ"],
                                                             "PRECIO" => $v["PRECIO"],
                                                         ], JSON_HEX_APOS | JSON_HEX_QUOT); ?>)'>
@@ -446,8 +456,17 @@ while ($c = mysqli_fetch_assoc($qCli)) {
                     </div>
                     <div class="row">
                         <div class="col-md-3 mb-3">
-                            <label class="form-label">QQ</label>
+                            <label class="form-label">Presentación</label>
+                            <select class="form-select" name="presentacion" id="editVentaPresentacion" onchange="calcularEditVentaTotal()">
+                                <option value="1" selected>Quintal (QQ)</option>
+                                <option value="0.25">Arroba</option>
+                                <option value="0.10">Funda 10 lb</option>
+                            </select>
+                        </div>
+                        <div class="col-md-3 mb-3">
+                            <label class="form-label">Cantidad</label>
                             <input type="number" step="0.01" class="form-control" name="qq" id="editVentaQQ" oninput="calcularEditVentaTotal()" required>
+                            <span class="small text-muted" id="editVentaEquivalenciaQQ"></span>
                         </div>
                         <div class="col-md-3 mb-3">
                             <label class="form-label">Precio</label>
@@ -462,6 +481,8 @@ while ($c = mysqli_fetch_assoc($qCli)) {
                                 <option value="0.02">2%</option>
                             </select>
                         </div>
+                    </div>
+                    <div class="row">
                         <div class="col-md-3 mb-3">
                             <label class="form-label">Total a Cobrar</label>
                             <input type="text" class="form-control" id="editVentaACobrarDisplay" readonly>
@@ -635,7 +656,14 @@ var clientesVenta = <?php echo json_encode($clientesJs, JSON_HEX_APOS | JSON_HEX
 function calcularTotalVenta() {
     var qq = parseFloat(document.getElementById('ventaQQ').value) || 0;
     var precio = parseFloat(document.getElementById('ventaPrecio').value) || 0;
+    var factor = parseFloat(document.getElementById('ventaPresentacion').value) || 1;
     document.getElementById('ventaTotalDisplay').value = '$' + (qq * precio).toFixed(2);
+    var equivalenciaEl = document.getElementById('ventaEquivalenciaQQ');
+    if (factor !== 1 && qq > 0) {
+        equivalenciaEl.textContent = '= ' + (qq * factor).toFixed(2) + ' QQ';
+    } else {
+        equivalenciaEl.textContent = '';
+    }
 }
 
 function duplicarVenta(v) {
@@ -646,8 +674,9 @@ function duplicarVenta(v) {
     document.getElementById('ventaTipo').value = v.TIPO;
     document.getElementById('buscarClienteVenta').value = v.CLIENTE || '';
     document.getElementById('ventaFacturaNo').value = v.FACTURA_NO || '';
-    document.getElementById('buscarProductoVenta').value = v.PRODUCTO_NOMBRE;
+    document.getElementById('buscarProductoVenta').value = v.PRODUCTO_CODIGO ? (v.PRODUCTO_CODIGO + ' - ' + v.PRODUCTO_NOMBRE) : v.PRODUCTO_NOMBRE;
     document.getElementById('ventaIdProducto').value = v.ID_PRODUCTO;
+    document.getElementById('ventaPresentacion').value = '1';
     document.getElementById('ventaQQ').value = v.QQ;
     document.getElementById('ventaPrecio').value = v.PRECIO;
     calcularTotalVenta();
@@ -671,6 +700,7 @@ function abrirModalEditarVenta(v) {
     document.getElementById('editVentaCliente').value = v.CLIENTE || '';
     document.getElementById('editVentaFacturaNo').value = v.FACTURA_NO || '';
     document.getElementById('editVentaProductoDisplay').value = v.PRODUCTO_NOMBRE;
+    document.getElementById('editVentaPresentacion').value = '1';
     document.getElementById('editVentaQQ').value = v.QQ;
     document.getElementById('editVentaPrecio').value = v.PRECIO;
     document.getElementById('editVentaPorcRetencion').value = v.PORC_RETENCION;
@@ -682,9 +712,16 @@ function calcularEditVentaTotal() {
     var qq = parseFloat(document.getElementById('editVentaQQ').value) || 0;
     var precio = parseFloat(document.getElementById('editVentaPrecio').value) || 0;
     var porc = parseFloat(document.getElementById('editVentaPorcRetencion').value) || 0;
+    var factor = parseFloat(document.getElementById('editVentaPresentacion').value) || 1;
     var base = qq * precio;
     var aCobrar = base - (base * porc);
     document.getElementById('editVentaACobrarDisplay').value = '$' + aCobrar.toFixed(2);
+    var equivalenciaEl = document.getElementById('editVentaEquivalenciaQQ');
+    if (factor !== 1 && qq > 0) {
+        equivalenciaEl.textContent = '= ' + (qq * factor).toFixed(2) + ' QQ';
+    } else {
+        equivalenciaEl.textContent = '';
+    }
 }
 
 function abrirModalPago(v) {

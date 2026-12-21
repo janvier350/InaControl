@@ -10,10 +10,15 @@ $fecha = mysqli_real_escape_string($conexion, trim($_POST['fecha'] ?? ''));
 $cliente = mysqli_real_escape_string($conexion, trim($_POST['cliente'] ?? ''));
 $facturaNo = mysqli_real_escape_string($conexion, trim($_POST['facturaNo'] ?? ''));
 $tipo = ($_POST['tipo'] ?? 'CON_FACTURA') === 'SIN_FACTURA' ? 'SIN_FACTURA' : 'CON_FACTURA';
-$qq = isset($_POST['qq']) ? (float)$_POST['qq'] : 0;
-$precio = isset($_POST['precio']) ? (float)$_POST['precio'] : 0;
+$qqIngresado = isset($_POST['qq']) ? (float)$_POST['qq'] : 0;
+$precioIngresado = isset($_POST['precio']) ? (float)$_POST['precio'] : 0;
+$factorPresentacion = isset($_POST['presentacion']) ? (float)$_POST['presentacion'] : 1;
+if ($factorPresentacion <= 0) { $factorPresentacion = 1; }
 $porcRetencion = isset($_POST['porcRetencion']) ? (float)$_POST['porcRetencion'] : 0;
 $observacion = mysqli_real_escape_string($conexion, trim($_POST['observacion'] ?? ''));
+
+$qq = round($qqIngresado * $factorPresentacion, 4);
+$precio = round($precioIngresado / $factorPresentacion, 4);
 
 $redirectQuery = trim($_POST['redirectQuery'] ?? '', '?&');
 $destino = "../CONT_Ventas.php" . ($redirectQuery !== '' ? "?$redirectQuery&" : "?");
