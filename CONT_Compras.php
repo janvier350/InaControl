@@ -208,15 +208,25 @@ try {
                                                 <label class="form-label">Factura N°</label>
                                                 <input type="text" class="form-control" name="facturaNo">
                                             </div>
-                                            <div class="col-md-2 mb-3">
-                                                <label class="form-label">QQ Total</label>
-                                                <input type="text" class="form-control" id="liqQqTotal" readonly>
+                                            <div class="col-md-3 mb-3">
+                                                <label class="form-label">Suma boletas (QQ Neto)</label>
+                                                <input type="text" class="form-control" id="liqSumaBoletas" readonly>
                                             </div>
-                                            <div class="col-md-2 mb-3">
+                                        </div>
+                                        <div class="row">
+                                            <div class="col-md-3 mb-3">
+                                                <label class="form-label">QQ Total (facturado)</label>
+                                                <input type="number" step="0.0001" class="form-control" name="qqTotal" id="liqQqTotal" oninput="liqQqTotalEditado = true; recalcularTotal();" required>
+                                            </div>
+                                            <div class="col-md-3 mb-3">
+                                                <label class="form-label">Diferencia QQ</label>
+                                                <input type="text" class="form-control" id="liqDiferenciaQQ" readonly>
+                                            </div>
+                                            <div class="col-md-3 mb-3">
                                                 <label class="form-label">Precio por QQ</label>
                                                 <input type="number" step="0.0001" class="form-control" name="precio" id="liqPrecio" oninput="recalcularTotal()" required>
                                             </div>
-                                            <div class="col-md-2 mb-3">
+                                            <div class="col-md-3 mb-3">
                                                 <label class="form-label">Total</label>
                                                 <input type="text" class="form-control" id="liqTotal" readonly>
                                             </div>
@@ -249,16 +259,17 @@ try {
                                 </form>
                                 <div class="table-responsive">
                                     <table class="table table-sm table-hover">
-                                        <thead><tr><th>FECHA</th><th>PROVEEDOR</th><th>FACTURA</th><th>QQ TOTAL</th><th>PRECIO</th><th>TOTAL</th></tr></thead>
+                                        <thead><tr><th>FECHA</th><th>PROVEEDOR</th><th>FACTURA</th><th>QQ TOTAL</th><th>DIFERENCIA QQ</th><th>PRECIO</th><th>TOTAL</th></tr></thead>
                                         <tbody>
                                         <?php if (!$liquidaciones || mysqli_num_rows($liquidaciones) === 0): ?>
-                                            <tr><td colspan="6" class="text-center text-muted">Sin liquidaciones para este año.</td></tr>
+                                            <tr><td colspan="7" class="text-center text-muted">Sin liquidaciones para este año.</td></tr>
                                         <?php else: while ($l = mysqli_fetch_assoc($liquidaciones)): ?>
                                             <tr>
                                                 <td><?php echo date('d/m/Y', strtotime($l['FECHA'])); ?></td>
                                                 <td><?php echo htmlspecialchars($l['PROVEEDOR']); ?></td>
                                                 <td><?php echo htmlspecialchars($l['FACTURA_NO'] ?: '-'); ?></td>
                                                 <td><?php echo number_format($l['QQ_TOTAL'], 4); ?></td>
+                                                <td><?php echo number_format($l['DIFERENCIA_QQ'], 4); ?></td>
                                                 <td>$<?php echo number_format($l['PRECIO'], 4); ?></td>
                                                 <td>$<?php echo number_format($l['TOTAL'], 2); ?></td>
                                             </tr>
@@ -375,6 +386,8 @@ var proveedoresLiq = <?php echo json_encode($proveedoresJs, JSON_HEX_APOS | JSON
     });
 })();
 
+var liqQqTotalEditado = false;
+
 function filtrarProveedor(proveedor) {
     document.getElementById('liqProveedor').value = proveedor;
     document.querySelectorAll('.fila-pendiente').forEach(function(fila) {
@@ -382,16 +395,24 @@ function filtrarProveedor(proveedor) {
         fila.style.display = coincide ? '' : 'none';
         if (!coincide) { fila.querySelector('.chk-boleta').checked = false; }
     });
+    liqQqTotalEditado = false;
     recalcularTotal();
 }
 
 function recalcularTotal() {
-    var qqTotal = 0;
+    var sumaBoletas = 0;
     document.querySelectorAll('.chk-boleta:checked').forEach(function(chk) {
-        qqTotal += parseFloat(chk.dataset.qq) || 0;
+        sumaBoletas += parseFloat(chk.dataset.qq) || 0;
     });
+    document.getElementById('liqSumaBoletas').value = sumaBoletas.toFixed(4);
+
+    if (!liqQqTotalEditado) {
+        document.getElementById('liqQqTotal').value = sumaBoletas.toFixed(4);
+    }
+
+    var qqTotal = parseFloat(document.getElementById('liqQqTotal').value) || 0;
     var precio = parseFloat(document.getElementById('liqPrecio').value) || 0;
-    document.getElementById('liqQqTotal').value = qqTotal.toFixed(4);
+    document.getElementById('liqDiferenciaQQ').value = (sumaBoletas - qqTotal).toFixed(4);
     document.getElementById('liqTotal').value = '$' + (qqTotal * precio).toFixed(2);
 }
 

@@ -8,10 +8,11 @@ $fecha = mysqli_real_escape_string($conexion, trim($_POST['fecha'] ?? ''));
 $proveedor = mysqli_real_escape_string($conexion, trim($_POST['proveedor'] ?? ''));
 $facturaNo = mysqli_real_escape_string($conexion, trim($_POST['facturaNo'] ?? ''));
 $precio = (float)($_POST['precio'] ?? 0);
+$qqTotalIngresado = isset($_POST['qqTotal']) ? (float)$_POST['qqTotal'] : 0;
 $observacion = mysqli_real_escape_string($conexion, trim($_POST['observacion'] ?? ''));
 $idsBoletas = $_POST['idsBoletas'] ?? [];
 
-if ($fecha === '' || $proveedor === '' || $precio <= 0 || empty($idsBoletas)) {
+if ($fecha === '' || $proveedor === '' || $precio <= 0 || $qqTotalIngresado <= 0 || empty($idsBoletas)) {
     header("Location: ../CONT_Compras.php?error=" . urlencode("Seleccione al menos una boleta y complete los datos."));
     exit();
 }
@@ -28,17 +29,19 @@ try {
     mysqli_stmt_bind_param($stmtSel, $types, ...$idsBoletas);
     mysqli_stmt_execute($stmtSel);
     $resSel = mysqli_stmt_get_result($stmtSel);
-    $qqTotal = (float)mysqli_fetch_assoc($resSel)['QQ_TOTAL'];
+    $qqSumaBoletas = (float)mysqli_fetch_assoc($resSel)['QQ_TOTAL'];
 
-    if ($qqTotal <= 0) {
+    if ($qqSumaBoletas <= 0) {
         throw new Exception("Las boletas seleccionadas ya no están disponibles.");
     }
 
+    $qqTotal = $qqTotalIngresado;
+    $diferenciaQQ = round($qqSumaBoletas - $qqTotal, 4);
     $total = $qqTotal * $precio;
 
     $stmtLiq = mysqli_prepare($conexion, "INSERT INTO CONT_COMPRA_LIQUIDACION
-        (FECHA, PROVEEDOR, FACTURA_NO, QQ_TOTAL, PRECIO, TOTAL, OBSERVACION) VALUES (?, ?, ?, ?, ?, ?, ?)");
-    mysqli_stmt_bind_param($stmtLiq, "sssddds", $fecha, $proveedor, $facturaNo, $qqTotal, $precio, $total, $observacion);
+        (FECHA, PROVEEDOR, FACTURA_NO, QQ_TOTAL, DIFERENCIA_QQ, PRECIO, TOTAL, OBSERVACION) VALUES (?, ?, ?, ?, ?, ?, ?, ?)");
+    mysqli_stmt_bind_param($stmtLiq, "sssdddds", $fecha, $proveedor, $facturaNo, $qqTotal, $diferenciaQQ, $precio, $total, $observacion);
     mysqli_stmt_execute($stmtLiq);
     $idLiquidacion = $conexion->insert_id;
 
