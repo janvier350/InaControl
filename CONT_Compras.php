@@ -26,7 +26,12 @@ $pendientes = [];
 $proveedoresJs = [];
 $anios = [];
 $liquidaciones = null;
+$filasLiq = [];
+$boletasPorLiquidacion = [];
 $anioFiltro = isset($_GET['anio']) ? (int)$_GET['anio'] : (int)date('Y');
+$mesFiltro = isset($_GET['mes']) ? (int)$_GET['mes'] : 0;
+$meses = [1 => 'Enero', 2 => 'Febrero', 3 => 'Marzo', 4 => 'Abril', 5 => 'Mayo', 6 => 'Junio',
+          7 => 'Julio', 8 => 'Agosto', 9 => 'Septiembre', 10 => 'Octubre', 11 => 'Noviembre', 12 => 'Diciembre'];
 
 try {
     $qSec = $conexion->query("SELECT ID_SECUENCIA, NUMERO FROM CONT_BASCULA_SECUENCIA WHERE ESTADO = 'PENDIENTE' ORDER BY NUMERO ASC");
@@ -44,10 +49,29 @@ try {
     while ($a = mysqli_fetch_assoc($qA)) { $anios[] = $a['ANIO']; }
     if (empty($anios)) { $anios[] = (int)date('Y'); }
 
-    $resLiq = $conexion->prepare("SELECT * FROM CONT_COMPRA_LIQUIDACION WHERE YEAR(FECHA) = ? AND ESTADO = 'A' ORDER BY FECHA DESC");
-    $resLiq->bind_param("i", $anioFiltro);
-    $resLiq->execute();
-    $liquidaciones = $resLiq->get_result();
+    $sqlLiq = "SELECT * FROM CONT_COMPRA_LIQUIDACION WHERE YEAR(FECHA) = ? AND ESTADO = 'A'";
+    $typesLiq = "i"; $paramsLiq = [$anioFiltro];
+    if ($mesFiltro) { $sqlLiq .= " AND MONTH(FECHA) = ?"; $typesLiq .= "i"; $paramsLiq[] = $mesFiltro; }
+    $sqlLiq .= " ORDER BY FECHA DESC, ID_LIQUIDACION DESC";
+
+    $resLiq = mysqli_prepare($conexion, $sqlLiq);
+    mysqli_stmt_bind_param($resLiq, $typesLiq, ...$paramsLiq);
+    mysqli_stmt_execute($resLiq);
+    $liquidaciones = mysqli_stmt_get_result($resLiq);
+    while ($l = mysqli_fetch_assoc($liquidaciones)) { $filasLiq[] = $l; }
+
+    if (!empty($filasLiq)) {
+        $idsLiq = array_column($filasLiq, 'ID_LIQUIDACION');
+        $placeholdersLiq = implode(',', array_fill(0, count($idsLiq), '?'));
+        $typesBol = str_repeat('i', count($idsLiq));
+        $stmtBol = mysqli_prepare($conexion, "SELECT * FROM CONT_COMPRA_BOLETA WHERE ID_LIQUIDACION IN ($placeholdersLiq) ORDER BY FECHA ASC, ID_BOLETA ASC");
+        mysqli_stmt_bind_param($stmtBol, $typesBol, ...$idsLiq);
+        mysqli_stmt_execute($stmtBol);
+        $resBol = mysqli_stmt_get_result($stmtBol);
+        while ($b = mysqli_fetch_assoc($resBol)) {
+            $boletasPorLiquidacion[$b['ID_LIQUIDACION']][] = $b;
+        }
+    }
 } catch (mysqli_sql_exception $e) {
     $errorTablas = "No se pudieron cargar las tablas de Compras. Verifique que el script sql/CONTRALOR_COMPRAS.sql haya sido ejecutado en la base de datos.";
     $anios = [(int)date('Y')];
@@ -256,15 +280,34 @@ try {
                                             <?php endforeach; ?>
                                         </select>
                                     </div>
+                                    <div class="col-md-3">
+                                        <select class="form-select" name="mes" onchange="this.form.submit()">
+                                            <option value="0">Todos los meses</option>
+                                            <?php foreach ($meses as $num => $nombre): ?>
+                                                <option value="<?php echo $num; ?>" <?php echo $num === $mesFiltro ? 'selected' : ''; ?>><?php echo $nombre; ?></option>
+                                            <?php endforeach; ?>
+                                        </select>
+                                    </div>
                                 </form>
                                 <div class="table-responsive">
-                                    <table class="table table-sm table-hover">
-                                        <thead><tr><th>FECHA</th><th>PROVEEDOR</th><th>FACTURA</th><th>QQ TOTAL</th><th>DIFERENCIA QQ</th><th>PRECIO</th><th>TOTAL</th></tr></thead>
+                                    <table class="table table-sm table-hover align-middle">
+                                        <thead><tr><th></th><th>FECHA</th><th>PROVEEDOR</th><th>FACTURA</th><th>QQ TOTAL</th><th>DIFERENCIA QQ</th><th>PRECIO</th><th>TOTAL</th></tr></thead>
                                         <tbody>
-                                        <?php if (!$liquidaciones || mysqli_num_rows($liquidaciones) === 0): ?>
-                                            <tr><td colspan="7" class="text-center text-muted">Sin liquidaciones para este año.</td></tr>
-                                        <?php else: while ($l = mysqli_fetch_assoc($liquidaciones)): ?>
+                                        <?php if (empty($filasLiq)): ?>
+                                            <tr><td colspan="8" class="text-center text-muted">Sin liquidaciones para este periodo.</td></tr>
+                                        <?php else: foreach ($filasLiq as $l):
+                                            $boletasLiq = $boletasPorLiquidacion[$l['ID_LIQUIDACION']] ?? [];
+                                            $sumaQQ = array_sum(array_column($boletasLiq, 'QQ'));
+                                            $sumaQQCalif = array_sum(array_column($boletasLiq, 'QQ_CALIFICADO'));
+                                            $sumaQQNeto = array_sum(array_column($boletasLiq, 'QQ_NETO'));
+                                            $idDetalle = 'detalleLiq' . $l['ID_LIQUIDACION'];
+                                        ?>
                                             <tr>
+                                                <td>
+                                                    <button type="button" class="btn btn-sm btn-link p-0" data-bs-toggle="collapse" data-bs-target="#<?php echo $idDetalle; ?>" aria-expanded="false">
+                                                        <i class="bi bi-chevron-down"></i>
+                                                    </button>
+                                                </td>
                                                 <td><?php echo date('d/m/Y', strtotime($l['FECHA'])); ?></td>
                                                 <td><?php echo htmlspecialchars($l['PROVEEDOR']); ?></td>
                                                 <td><?php echo htmlspecialchars($l['FACTURA_NO'] ?: '-'); ?></td>
@@ -273,7 +316,47 @@ try {
                                                 <td>$<?php echo number_format($l['PRECIO'], 4); ?></td>
                                                 <td>$<?php echo number_format($l['TOTAL'], 2); ?></td>
                                             </tr>
-                                        <?php endwhile; endif; ?>
+                                            <tr>
+                                                <td colspan="8" class="p-0 border-top-0">
+                                                    <div class="collapse" id="<?php echo $idDetalle; ?>">
+                                                        <div class="p-2 bg-light">
+                                                            <table class="table table-sm table-bordered mb-0 bg-white">
+                                                                <thead>
+                                                                    <tr>
+                                                                        <th>FECHA</th><th>N° BÁSCULA</th><th>PESO BRUTO</th><th>TARA</th>
+                                                                        <th>PESO NETO</th><th>QQ</th><th>% CALIFI</th><th>QQ CALIFIC.</th><th>QQ NETOS</th>
+                                                                    </tr>
+                                                                </thead>
+                                                                <tbody>
+                                                                <?php foreach ($boletasLiq as $b): ?>
+                                                                    <tr>
+                                                                        <td><?php echo date('d/m/Y', strtotime($b['FECHA'])); ?></td>
+                                                                        <td><?php echo htmlspecialchars($b['NUMERO_BASCULA'] ?: '-'); ?></td>
+                                                                        <td><?php echo number_format($b['PESO_BRUTO'], 2); ?></td>
+                                                                        <td><?php echo number_format($b['TARA'], 2); ?></td>
+                                                                        <td><?php echo number_format($b['PESO_NETO'], 2); ?></td>
+                                                                        <td><?php echo number_format($b['QQ'], 4); ?></td>
+                                                                        <td><?php echo number_format($b['PORC_CALIFICACION'] * 100, 2); ?>%</td>
+                                                                        <td><?php echo number_format($b['QQ_CALIFICADO'], 4); ?></td>
+                                                                        <td><?php echo number_format($b['QQ_NETO'], 4); ?></td>
+                                                                    </tr>
+                                                                <?php endforeach; ?>
+                                                                </tbody>
+                                                                <tfoot>
+                                                                    <tr class="fw-bold table-secondary">
+                                                                        <td colspan="5" class="text-end">TOTAL</td>
+                                                                        <td><?php echo number_format($sumaQQ, 4); ?></td>
+                                                                        <td></td>
+                                                                        <td><?php echo number_format($sumaQQCalif, 4); ?></td>
+                                                                        <td><?php echo number_format($sumaQQNeto, 4); ?></td>
+                                                                    </tr>
+                                                                </tfoot>
+                                                            </table>
+                                                        </div>
+                                                    </div>
+                                                </td>
+                                            </tr>
+                                        <?php endforeach; endif; ?>
                                         </tbody>
                                     </table>
                                 </div>
